@@ -327,12 +327,17 @@ function activeSession(session) {
   const total = session.ids.length;
   const done = Object.keys(isExam ? session.answers : session.checked).length;
   const atEnd = session.index === total - 1;
+  const marked = session.marked ?? [];
   return `
     ${intro(sessionTitles[session.kind], isExam ? '제출 전까지 답을 자유롭게 바꿀 수 있어요.' : '답을 선택한 뒤 정답과 해설을 확인하세요.')}
     <div class="session-grid ${isExam ? 'exam-session' : ''}">
       <div>
         <div class="session-status"><strong>문항 ${session.index + 1} / ${total}</strong>${isExam ? `<span class="clock">${icon('schedule')} <span id="countdown"></span></span>` : `<span>${done}문항 완료</span>`}</div>
         <progress value="${done}" max="${total}" aria-label="풀이 진행률"></progress>
+        ${isExam ? `<div class="exam-tools">
+          <button class="btn secondary exam-mark" data-action="mark-question" aria-pressed="${marked.includes(id)}">${icon('bookmark')} 나중에 보기</button>
+          ${action('답안 목록 보기', 'open-answer-map', 'secondary', '')}
+        </div>` : ''}
         <section class="panel question">
           ${chip(chapterById.get(question.chapter).title)}<h2 tabindex="-1" id="question-title">${question.prompt}</h2>
           <div class="options">${session.orders[id].map((choice, index) => {
@@ -349,9 +354,13 @@ function activeSession(session) {
           </div>
         </section>
       </div>
-      ${isExam ? `<aside class="panel answer-map"><div><h2>답안 목록</h2><p>${done} / ${total}문항 응답</p></div><div class="map-grid">
-        ${session.ids.map((questionId, index) => `<button class="${session.index === index ? 'current' : ''} ${session.answers[questionId] !== undefined ? 'filled' : ''}" data-action="jump-question" data-value="${index}" aria-label="${index + 1}번 ${session.answers[questionId] !== undefined ? '응답' : '미응답'}" ${session.index === index ? 'aria-current="true"' : ''}>${index + 1}</button>`).join('')}
-        </div>${action('시험 제출', 'submit-exam', 'secondary', 'check')}</aside>` : ''}
+      ${isExam ? `<aside class="panel answer-map" aria-labelledby="answer-map-title"><div><h2 id="answer-map-title" tabindex="-1">답안 목록</h2><p>${done} / ${total}문항 응답${marked.length ? ` · 나중에 보기 ${marked.length}개` : ''}</p></div><div class="map-grid">
+        ${session.ids.map((questionId, index) => {
+          const answered = session.answers[questionId] !== undefined;
+          const flagged = marked.includes(questionId);
+          return `<button class="${session.index === index ? 'current' : ''} ${answered ? 'filled' : ''} ${flagged ? 'marked' : ''}" data-action="jump-question" data-value="${index}" aria-label="${index + 1}번 ${answered ? '응답' : '미응답'}${flagged ? ', 나중에 보기' : ''}" ${session.index === index ? 'aria-current="true"' : ''}>${index + 1}</button>`;
+        }).join('')}
+        </div><div class="map-actions"><button class="btn secondary" data-action="next-unanswered" ${done === total ? 'disabled' : ''}>미응답 문항 찾기</button>${action('시험 제출', 'submit-exam', 'secondary', 'check')}</div></aside>` : ''}
     </div>`;
 }
 
@@ -498,6 +507,24 @@ document.addEventListener('click', event => {
       document.querySelector('.explanation')?.scrollIntoView({ block: 'nearest' });
       restoreControl('[data-action="next-question"], [data-action="finish"]');
       break;
+    case 'mark-question': {
+      const marked = session.marked ?? [];
+      session.marked = marked.includes(id) ? marked.filter(item => item !== id) : [...marked, id];
+      save();
+      render();
+      restoreControl('[data-action="mark-question"]');
+      break;
+    }
+    case 'open-answer-map': document.querySelector('#answer-map-title')?.focus(); break;
+    case 'next-unanswered': {
+      const next = session.ids.findIndex((item, index) => index > session.index && session.answers[item] === undefined);
+      const first = next < 0 ? session.ids.findIndex(item => session.answers[item] === undefined) : next;
+      if (first < 0) break;
+      session.index = first;
+      save();
+      render(true);
+      break;
+    }
     case 'previous-question':
     case 'next-question':
     case 'jump-question':
