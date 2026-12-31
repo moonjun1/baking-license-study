@@ -34,6 +34,15 @@ if (!Array.isArray(progress.examHistory)) {
   const session = progress.session;
   progress.examHistory = session?.kind === 'exam' && session.finished ? [examSummary(session)] : [];
 }
+if (!progress.wrongAnswers || typeof progress.wrongAnswers !== 'object' || Array.isArray(progress.wrongAnswers)) {
+  progress.wrongAnswers = {};
+  const session = progress.session;
+  for (const id of session?.ids ?? []) {
+    const graded = session.kind === 'exam' ? session.finished : session.checked?.[id];
+    const answer = session.answers[id];
+    if (graded && answer !== 0 && progress.wrong.includes(id)) progress.wrongAnswers[id] = answer ?? null;
+  }
+}
 let menuOpen = false;
 let currentRoute = '';
 let conceptSearch = '';
@@ -343,6 +352,14 @@ function reviewCandidates() {
   });
 }
 
+function answerComparison(question, answer) {
+  const selected = answer === null ? '미응답' : question.choices[answer] ?? '선택 기록 없음';
+  return `<dl class="answer-comparison">
+    <div><dt>선택한 답</dt><dd>${selected}</dd></div>
+    <div><dt>정답</dt><dd>${question.choices[0]}</dd></div>
+  </dl>`;
+}
+
 function reviewResults(matches) {
   if (!matches.length) {
     return emptyState('조건에 맞는 오답이 없어요', '검색어를 바꾸거나 전체 단원에서 찾아보세요.', 'search');
@@ -351,7 +368,11 @@ function reviewResults(matches) {
       ${action(`${matches.length}문항 다시 풀기`, 'start-review')}
       ${matches.length > practiceSize ? action(`${practiceSize}문항 빠른 복습`, 'start-review-quick', 'secondary', '') : ''}
     </div>
-    <div class="lesson-stack">${matches.map(question => `<details class="panel wrong"><summary><span>${chip(chapterById.get(question.chapter).title)} <strong>${question.prompt}</strong></span>${icon('chevron_right')}</summary><div><strong>정답 · ${question.choices[0]}</strong><p>${question.explanation}</p>${conceptLink(question.chapter)}</div></details>`).join('')}</div>`;
+    <div class="lesson-stack">${matches.map(question => {
+      const answer = progress.wrongAnswers[question.id];
+      return `<details class="panel wrong"><summary><span>${chip(chapterById.get(question.chapter).title)} ${answer === null ? chip('미응답') : ''} <strong>${question.prompt}</strong></span>${icon('chevron_right')}</summary>
+        <div>${answerComparison(question, answer)}<p>${question.explanation}</p>${conceptLink(question.chapter)}</div></details>`;
+    }).join('')}</div>`;
 }
 
 function review() {
@@ -419,23 +440,28 @@ function mockPool() {
   return selected;
 }
 
-function record(id, correct) {
+function record(id, answer) {
+  if (answer === undefined) {
+    if (!progress.wrong.includes(id)) progress.wrong.unshift(id);
+    progress.wrongAnswers[id] = null;
+    return;
+  }
+  const correct = answer === 0;
   progress.answered[id] = correct;
   progress.wrong = progress.wrong.filter(item => item !== id);
-  if (!correct) progress.wrong.unshift(id);
+  if (correct) {
+    delete progress.wrongAnswers[id];
+  } else {
+    progress.wrong.unshift(id);
+    progress.wrongAnswers[id] = answer;
+  }
 }
 
 function finish() {
   const session = progress.session;
   if (!session || session.finished) return;
   if (session.kind === 'exam') {
-    for (const id of session.ids) {
-      if (session.answers[id] === undefined) {
-        if (!progress.wrong.includes(id)) progress.wrong.unshift(id);
-      } else {
-        record(id, session.answers[id] === 0);
-      }
-    }
+    for (const id of session.ids) record(id, session.answers[id]);
     const submittedAt = Math.min(Date.now(), session.endsAt ?? Infinity);
     progress.examHistory.unshift(examSummary(session, submittedAt));
   }
@@ -505,7 +531,7 @@ function result(session) {
     <div class="lesson-stack result-explanations">${explanations.map(({ question, answer, index }) => {
       const status = answer === 0 ? '정답' : answer === undefined ? '미응답' : '오답';
       return `<details class="panel wrong"><summary><span><span class="chip ${answer === 0 ? 'positive' : ''}">${status}</span> <strong>${index + 1}. ${question.prompt}</strong></span>${icon('chevron_right')}</summary>
-        <div><p>선택한 답 · ${question.choices[answer] ?? '미응답'}</p><strong>정답 · ${question.choices[0]}</strong><p>${question.explanation}</p>${conceptLink(question.chapter)}</div></details>`;
+        <div>${answerComparison(question, answer ?? null)}<p>${question.explanation}</p>${conceptLink(question.chapter)}</div></details>`;
     }).join('')}</div>`;
 }
 
@@ -708,7 +734,7 @@ document.addEventListener('click', event => {
     case 'check-answer':
       if (session.answers[id] === undefined || session.checked[id]) break;
       session.checked[id] = true;
-      record(id, session.answers[id] === 0);
+      record(id, session.answers[id]);
       save();
       render();
       document.querySelector('.explanation')?.scrollIntoView({ block: 'nearest' });
