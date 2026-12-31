@@ -38,6 +38,8 @@ let menuOpen = false;
 let currentRoute = '';
 let conceptSearch = '';
 let quizFilter = 'all';
+let practicalSearch = '';
+let practicalFilter = 'all';
 let reviewFilter = 'all';
 let reviewSearch = '';
 let resultChapter = null;
@@ -247,28 +249,71 @@ function examHistory() {
   </section>`;
 }
 
+function practicalCandidates() {
+  const terms = practicalSearch.normalize('NFKC').trim().split(/\s+/).filter(Boolean);
+  return practical.filter(task => {
+    const done = progress.practical.includes(task.name);
+    if ((practicalFilter === 'done' && !done) || (practicalFilter === 'pending' && done)) return false;
+    const label = `${task.name} ${task.type} 과제`;
+    return terms.every(term => {
+      const number = term.match(/^(?:과제)?(\d+)(?:번)?$/);
+      return number ? task.number === Number(number[1]) : label.includes(term);
+    });
+  });
+}
+
+function practicalProgress(visible) {
+  const complete = practical.filter(task => progress.practical.includes(task.name)).length;
+  return `${complete} / ${practical.length}개 연습 완료${practicalFilter !== 'all' || practicalSearch.trim() ? ` · ${visible}개 표시` : ''}`;
+}
+
+function practicalResults(tasks) {
+  if (!tasks.length) return emptyState('조건에 맞는 과제가 없어요', '품목 검색어 또는 연습 상태를 바꿔 보세요.', 'search');
+  return `<div class="practical-grid">${tasks.map(task => {
+    const key = task.name;
+    const checked = progress.practical.includes(key);
+    return `<article class="panel practical-card"><div class="card-top">${iconTile('bakery_dining', 'gold')}${chip(`과제 ${task.number} · ${task.type}`)}</div>
+      <h2>${task.name}</h2><span class="task-duration">${icon('schedule')} ${task.duration}</span>
+      <dl class="task-specs"><div><dt>반죽 온도</dt><dd>${task.temperature}℃</dd></div>
+        ${task.portion ? `<div><dt>분할 중량</dt><dd>${task.portion}</dd></div>` : ''}
+        <div><dt>성형·제출</dt><dd>${task.quantity}</dd></div></dl>
+      <p>${task.tip}</p>
+      <label class="check-label"><input type="checkbox" data-practical="${key}" aria-label="${key} 연습 완료" ${checked ? 'checked' : ''}> 연습 완료</label></article>`;
+  }).join('')}</div>`;
+}
+
 function practicalPage() {
-  const tasks = practical;
-  const complete = tasks.filter(task => progress.practical.includes(task.name)).length;
+  const tasks = practicalCandidates();
   return `${intro('실기 가이드', '공식 공개과제를 확인하고 연습한 품목을 기록하세요.')}
     <section class="panel practical-top">
       <div><h2>Q-Net 실기 공개과제</h2><p>과제별 배합, 제출 수량, 작업 시간은 응시 연도의 공식 문제지에서 확인하세요.</p></div>
       ${external('2027년 공식 자료', official.practical['2027'])}
     </section>
-    <div class="section-head practical-head"><div><h2>2027년 공개 과제 ${tasks.length}개</h2><p>2027년부터 빵도넛은 공개 과제에서 제외됩니다.</p></div><span class="toolbar-note" role="status">${complete} / ${tasks.length}개 연습 완료</span></div>
-    <div class="practical-grid">
-      ${tasks.map(task => {
-        const key = task.name;
-        const checked = progress.practical.includes(key);
-        return `<article class="panel practical-card"><div class="card-top">${iconTile('bakery_dining', 'gold')}${chip(`과제 ${task.number} · ${task.type}`)}</div>
-          <h2>${task.name}</h2><span class="task-duration">${icon('schedule')} ${task.duration}</span>
-          <dl class="task-specs"><div><dt>반죽 온도</dt><dd>${task.temperature}℃</dd></div>
-            ${task.portion ? `<div><dt>분할 중량</dt><dd>${task.portion}</dd></div>` : ''}
-            <div><dt>성형·제출</dt><dd>${task.quantity}</dd></div></dl>
-          <p>${task.tip}</p>
-          <label class="check-label"><input type="checkbox" data-practical="${key}" ${checked ? 'checked' : ''}> 연습 완료</label></article>`;
-      }).join('')}
-    </div>${sources()}`;
+    <div class="section-head practical-head"><div><h2>2027년 공개 과제 ${practical.length}개</h2><p>2027년부터 빵도넛은 공개 과제에서 제외됩니다.</p></div></div>
+    <div class="toolbar practical-toolbar">
+      <label class="search">${icon('search')}<input type="search" id="practical-search" placeholder="품목명, 분류 또는 과제 번호" aria-label="실기 과제 검색"></label>
+      <label class="select-label">연습 상태<select id="practical-filter">
+        <option value="all">전체 과제</option>
+        <option value="pending" ${practicalFilter === 'pending' ? 'selected' : ''}>아직 연습하지 않음</option>
+        <option value="done" ${practicalFilter === 'done' ? 'selected' : ''}>연습 완료</option>
+      </select></label>
+    </div>
+    <p class="toolbar-note filter-count" id="practical-progress" role="status">${practicalProgress(tasks.length)}</p>
+    <div id="practical-results">${practicalResults(tasks)}</div>${sources()}`;
+}
+
+function refreshPracticalList(updateCards = true) {
+  const tasks = practicalCandidates();
+  const status = document.querySelector('#practical-progress');
+  const message = practicalProgress(tasks.length);
+  if (status.textContent !== message) status.textContent = message;
+  if (updateCards) document.querySelector('#practical-results').innerHTML = practicalResults(tasks);
+}
+
+function updatePracticalSearch(value) {
+  if (value === practicalSearch) return;
+  practicalSearch = value;
+  refreshPracticalList();
 }
 
 function reviewCandidates() {
@@ -302,7 +347,7 @@ function review() {
       <label class="search">${icon('search')}<input type="search" id="review-search" placeholder="문제나 해설 검색" aria-label="오답 검색"></label>
       ${chapterSelect(reviewFilter, 'review-filter')}
     </div>
-    <p class="toolbar-note review-count" id="review-count" role="status">일치하는 오답 ${matches.length}문항</p>
+    <p class="toolbar-note filter-count" id="review-count" role="status">일치하는 오답 ${matches.length}문항</p>
     <div id="review-results">${reviewResults(matches)}</div>`;
 }
 
@@ -544,6 +589,8 @@ function render(moveFocus = false) {
   if (search) search.value = conceptSearch;
   const wrongSearch = document.querySelector('#review-search');
   if (wrongSearch) wrongSearch.value = reviewSearch;
+  const taskSearch = document.querySelector('#practical-search');
+  if (taskSearch) taskSearch.value = practicalSearch;
   if (session && !session.finished && session.endsAt) {
     clockId = setInterval(updateClock, 1000);
     updateClock();
@@ -682,21 +729,34 @@ document.addEventListener('input', event => {
     document.querySelector('#concept-results').innerHTML = chapterGrid(conceptSearch);
   }
   if (event.target.id === 'review-search' && !event.isComposing) updateReviewSearch(event.target.value);
+  if (event.target.id === 'practical-search' && !event.isComposing) updatePracticalSearch(event.target.value);
 });
 
 document.addEventListener('compositionend', event => {
   if (event.target.id === 'review-search') updateReviewSearch(event.target.value);
+  if (event.target.id === 'practical-search') updatePracticalSearch(event.target.value);
 });
 
 document.addEventListener('change', event => {
   const control = event.target;
   const key = control.dataset.practical;
   if (key) {
-    progress.practical = control.checked ? [...progress.practical, key] : progress.practical.filter(item => item !== key);
+    progress.practical = control.checked ? [...new Set([...progress.practical, key])] : progress.practical.filter(item => item !== key);
     save();
-    const tasks = practical;
-    document.querySelector('.toolbar-note').textContent =
-      `${tasks.filter(task => progress.practical.includes(task.name)).length} / ${tasks.length}개 연습 완료`;
+    if (practicalFilter === 'all') {
+      refreshPracticalList(false);
+      return;
+    }
+    const index = [...document.querySelectorAll('#practical-results [data-practical]')].indexOf(control);
+    refreshPracticalList();
+    const visible = document.querySelectorAll('#practical-results [data-practical]');
+    const target = visible[Math.min(index, visible.length - 1)] ?? document.querySelector('#practical-filter');
+    target.focus();
+    return;
+  }
+  if (control.id === 'practical-filter') {
+    practicalFilter = control.value;
+    refreshPracticalList();
     return;
   }
   if (control.id === 'quiz-filter') quizFilter = control.value;
