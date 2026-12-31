@@ -321,6 +321,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .session-review { margin-top: 22px; }
 #result-explanations { scroll-margin-top: 75px; }
 .chip.positive { color: var(--green); background: var(--sage); }
+.chip.result-bookmark { color: #754321; background: #f9eddd; }
 
 @media (max-width: 1100px) {
   :root { --sidebar-width: 195px; }
