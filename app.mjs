@@ -89,7 +89,7 @@ function chapterCard(chapter) {
 
 function chapterGrid(query = '') {
   const normalized = query.toLowerCase().trim();
-  const matches = chapters.filter(chapter => `${chapter.title} ${chapter.description} ${chapter.lessons.flat().join(' ')}`.toLowerCase().includes(normalized));
+  const matches = chapters.filter(chapter => `${chapter.title} ${chapter.description} ${chapter.lessons.flat(2).join(' ')}`.toLowerCase().includes(normalized));
   if (!matches.length) return emptyState('일치하는 개념이 없어요', '검색어를 줄이거나 다른 단어를 입력해 보세요.', 'search');
   return `<div class="chapter-grid">${matches.map(chapterCard).join('')}</div>`;
 }
@@ -152,7 +152,9 @@ function concepts(chapter) {
   return `
     ${link('전체 개념', 'concepts', 'back', 'arrow_back')}
     <header class="panel detail-intro">${iconTile(chapter.icon, chapter.color)}${intro(chapter.title, chapter.description)}${done ? chip('학습 완료') : ''}</header>
-    <div class="lesson-stack">${chapter.lessons.map(([title, explanation]) => `<section class="panel lesson"><h2>${title}</h2><p>${explanation}</p></section>`).join('')}</div>
+    <div class="lesson-stack">${chapter.lessons.map(([title, explanation, example]) => `<section class="panel lesson"><h2>${title}</h2><p>${explanation}</p>
+      ${example ? `<details class="lesson-example"><summary>${example[0]}</summary><ol>${example.slice(1).map(step => `<li>${step}</li>`).join('')}</ol></details>` : ''}
+    </section>`).join('')}</div>
     <div class="panel detail-actions">
       <div class="button-row">${action(done ? '학습 완료 취소' : '학습 완료', 'complete', done ? 'secondary' : 'primary', done ? '' : 'check', chapter.id)}${action('이 단원 문제 풀기', 'start-chapter', 'secondary', 'arrow_forward', chapter.id)}</div>
       ${next ? link('다음 단원', `concepts/${next.id}`) : link('전체 단원', 'concepts')}

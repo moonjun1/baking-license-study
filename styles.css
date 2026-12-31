@@ -203,6 +203,10 @@ main:focus, #question-title:focus { outline: none; }
 .lesson { padding: 20px 23px; }
 .lesson h2 { font-size: 19px; }
 .lesson p { margin-top: 8px; color: var(--text); line-height: 1.85; }
+.lesson-example { margin-top: 14px; padding: 9px 12px; border-radius: 9px; background: #fbf0e6; }
+.lesson-example summary { color: var(--accent); font-weight: 700; cursor: pointer; }
+.lesson-example ol { margin: 9px 0 2px; padding-inline-start: 22px; color: var(--text); }
+.lesson-example li + li { margin-top: 6px; }
 .detail-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 11px; padding: 14px 17px; margin-top: 15px; }
 .mode-grid, .practical-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .mode-card, .practical-card { padding: 22px; }
