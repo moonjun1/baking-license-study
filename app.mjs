@@ -11,6 +11,7 @@ const nav = [
   ['practical', 'oven_gen', '실기 가이드'], ['review', 'bookmark', '오답 노트'],
 ];
 const sessionTitles = { practice: '문제 풀기', exam: 'CBT 모의고사', review: '오답 다시 풀기' };
+const reviewTypeLabels = { incorrect: '오답', unanswered: '미응답', unknown: '선택 기록 없음' };
 const storageKey = 'baking-license-study-v1';
 const mockSize = 60;
 const mockDuration = 60 * 60 * 1000;
@@ -52,6 +53,7 @@ let quizUnansweredOnly = false;
 let practicalSearch = '';
 let practicalFilter = 'all';
 let reviewFilter = 'all';
+let reviewType = 'all';
 let reviewSearch = '';
 let resultFilter = null;
 let clockId;
@@ -413,10 +415,17 @@ function updatePracticalSearch(value) {
   refreshPracticalList();
 }
 
+function reviewAnswerType(id) {
+  const answer = progress.wrongAnswers[id];
+  if (answer === null) return 'unanswered';
+  return Number.isInteger(answer) ? 'incorrect' : 'unknown';
+}
+
 function reviewCandidates() {
   const terms = reviewSearch.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
   return progress.wrong.map(id => questionById.get(id)).filter(question => {
     if (!question || (reviewFilter !== 'all' && question.chapter !== reviewFilter)) return false;
+    if (reviewType !== 'all' && reviewAnswerType(question.id) !== reviewType) return false;
     const text = `${question.prompt} ${question.choices.join(' ')} ${question.explanation}`.normalize('NFKC').toLowerCase();
     return terms.every(term => text.includes(term));
   });
@@ -432,7 +441,7 @@ function answerComparison(question, answer) {
 
 function reviewResults(matches) {
   if (!matches.length) {
-    return emptyState('조건에 맞는 오답이 없어요', '검색어를 바꾸거나 전체 단원에서 찾아보세요.', 'search');
+    return emptyState('조건에 맞는 오답이 없어요', '검색어, 단원 또는 응답 구분을 바꿔 보세요.', 'search', action('전체 오답 보기', 'reset-review-filters', 'secondary', ''));
   }
   return `<div class="button-row review-actions">
       ${action(`${matches.length}문항 다시 풀기`, 'start-review')}
@@ -440,7 +449,8 @@ function reviewResults(matches) {
     </div>
     <div class="lesson-stack">${matches.map(question => {
       const answer = progress.wrongAnswers[question.id];
-      return `<details class="panel wrong"><summary><span>${chip(chapterById.get(question.chapter).title)} ${answer === null ? chip('미응답') : ''} <strong>${question.prompt}</strong></span>${icon('chevron_right')}</summary>
+      const type = reviewAnswerType(question.id);
+      return `<details class="panel wrong"><summary><span>${chip(chapterById.get(question.chapter).title)} ${chip(reviewTypeLabels[type])} <strong>${question.prompt}</strong></span>${icon('chevron_right')}</summary>
         <div>${answerComparison(question, answer)}<p>${question.explanation}</p>${conceptLink(question.chapter)}</div></details>`;
     }).join('')}</div>`;
 }
@@ -451,12 +461,19 @@ function review() {
     return heading + emptyState('아직 저장된 오답이 없어요', '문제를 풀면 복습할 문항이 여기에 표시돼요.', 'bookmark', link('문제 풀기', 'quiz', 'secondary'));
   }
   const matches = reviewCandidates();
+  const showUnknown = reviewType === 'unknown' || progress.wrong.some(id => questionById.has(id) && reviewAnswerType(id) === 'unknown');
   return `${heading}
     <div class="toolbar">
       <label class="search">${icon('search')}<input type="search" id="review-search" placeholder="문제나 해설 검색" aria-label="오답 검색"></label>
       ${chapterSelect(reviewFilter, 'review-filter')}
+      <label class="select-label">응답 구분<select id="review-type">
+        <option value="all">전체</option>
+        <option value="incorrect" ${reviewType === 'incorrect' ? 'selected' : ''}>틀린 문항</option>
+        <option value="unanswered" ${reviewType === 'unanswered' ? 'selected' : ''}>미응답 문항</option>
+        ${showUnknown ? `<option value="unknown" ${reviewType === 'unknown' ? 'selected' : ''}>선택 기록 없음</option>` : ''}
+      </select></label>
     </div>
-    <p class="toolbar-note filter-count" id="review-count" role="status">일치하는 오답 ${matches.length}문항</p>
+    <p class="toolbar-note filter-count" id="review-count" role="status">복습할 문제 ${matches.length}문항</p>
     <div id="review-results">${reviewResults(matches)}</div>`;
 }
 
@@ -465,7 +482,7 @@ function updateReviewSearch(value) {
   reviewSearch = value;
   const matches = reviewCandidates();
   const count = document.querySelector('#review-count');
-  const label = `일치하는 오답 ${matches.length}문항`;
+  const label = `복습할 문제 ${matches.length}문항`;
   if (count.textContent !== label) count.textContent = label;
   document.querySelector('#review-results').innerHTML = reviewResults(matches);
 }
@@ -843,8 +860,16 @@ document.addEventListener('click', event => {
     case 'start-exam': start('exam', mockPool()); break;
     case 'review-chapter':
       reviewFilter = value;
+      reviewType = 'all';
       reviewSearch = '';
       go('review');
+      break;
+    case 'reset-review-filters':
+      reviewFilter = 'all';
+      reviewType = 'all';
+      reviewSearch = '';
+      render();
+      restoreControl('#review-search');
       break;
     case 'start-review':
     case 'start-review-quick':
@@ -944,6 +969,7 @@ document.addEventListener('change', event => {
   if (control.id === 'quiz-filter') quizFilter = control.value;
   else if (control.id === 'quiz-status') quizUnansweredOnly = control.value === 'unanswered';
   else if (control.id === 'review-filter') reviewFilter = control.value;
+  else if (control.id === 'review-type') reviewType = control.value;
   else return;
   render();
   document.getElementById(control.id)?.focus();
