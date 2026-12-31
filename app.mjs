@@ -726,6 +726,7 @@ function activeSession(session) {
             return `<button class="option ${style}" data-action="option" data-value="${choice}" aria-pressed="${picked === choice}" ${checked ? 'disabled' : ''}>
               <span class="letter">${letters[index]}</span><span>${question.choices[choice]}</span>${style ? `<span class="option-status">${choice === 0 ? '정답' : '선택한 답'}</span>` : ''}</button>`;
           }).join('')}</div>
+          ${isExam && picked !== undefined ? `<div class="question-clear">${action('선택한 답 지우기', 'clear-exam-answer', 'ghost', '')}</div>` : ''}
           ${checked ? `<div class="explanation ${picked === 0 ? 'correct-explanation' : ''}" role="status"><strong>${picked === 0 ? '정답이에요' : '정답을 확인해 보세요'}</strong><p>${question.explanation}</p>${conceptLink(question.chapter)}</div>` : ''}
           <div class="question-actions">
             ${session.index > 0 ? action('이전 문항', 'previous-question', 'secondary', 'chevron_left') : '<span></span>'}
@@ -741,7 +742,11 @@ function activeSession(session) {
           const flagged = marked.includes(questionId);
           return `<button class="${session.index === index ? 'current' : ''} ${answered ? 'filled' : ''} ${flagged ? 'marked' : ''}" data-action="jump-question" data-value="${index}" aria-label="${index + 1}번 ${answered ? '응답' : '미응답'}${flagged ? ', 나중에 보기' : ''}" ${session.index === index ? 'aria-current="true"' : ''}>${index + 1}</button>`;
         }).join('')}
-        </div><div class="map-actions"><button class="btn secondary" data-action="next-unanswered" ${done === total ? 'disabled' : ''}>미응답 문항 찾기</button>${action('시험 제출', 'submit-exam', 'secondary', 'check')}</div></aside>` : ''}
+        </div><div class="map-actions">
+          <button class="btn secondary" data-action="next-unanswered" ${done === total ? 'disabled' : ''}>미응답 문항 찾기</button>
+          <button class="btn secondary" data-action="next-marked" ${marked.length ? '' : 'disabled'}>표시한 문항 찾기</button>
+          ${action('시험 제출', 'submit-exam', 'secondary', 'check')}
+        </div></aside>` : ''}
     </div>`;
 }
 
@@ -942,6 +947,13 @@ document.addEventListener('click', event => {
       render();
       restoreControl(`[data-action="option"][data-value="${value}"]`);
       break;
+    case 'clear-exam-answer':
+      if (session.kind !== 'exam' || session.finished) break;
+      delete session.answers[id];
+      save();
+      render();
+      document.querySelector('.options .option')?.focus();
+      break;
     case 'check-answer':
       if (session.answers[id] === undefined || session.checked[id]) break;
       session.checked[id] = true;
@@ -960,9 +972,13 @@ document.addEventListener('click', event => {
       break;
     }
     case 'open-answer-map': document.querySelector('#answer-map-title')?.focus(); break;
-    case 'next-unanswered': {
-      const next = session.ids.findIndex((item, index) => index > session.index && session.answers[item] === undefined);
-      const first = next < 0 ? session.ids.findIndex(item => session.answers[item] === undefined) : next;
+    case 'next-unanswered':
+    case 'next-marked': {
+      const matches = type === 'next-marked'
+        ? questionId => session.marked?.includes(questionId)
+        : questionId => session.answers[questionId] === undefined;
+      const next = session.ids.findIndex((item, index) => index > session.index && matches(item));
+      const first = next < 0 ? session.ids.findIndex(matches) : next;
       if (first < 0) break;
       session.index = first;
       save();

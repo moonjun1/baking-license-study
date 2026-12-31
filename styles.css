@@ -320,12 +320,15 @@ progress::-moz-progress-bar { background: var(--accent); }
 .explanation p { margin-top: 3px; color: var(--text); }
 .explanation .btn, .wrong .btn { min-height: 34px; padding-left: 7px; }
 .question-actions { display: flex; justify-content: space-between; gap: 6px; margin-top: 16px; }
+.question-clear { margin-top: 7px; text-align: right; }
+.question-clear .btn { min-height: 34px; }
 .answer-map { align-self: start; padding: 14px; }
 .answer-map h2 { font-size: 18px; }
 #answer-map-title { scroll-margin-top: 70px; }
 .answer-map p { font-size: 12px; margin-top: 2px; }
 .map-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .map-actions .btn { flex: 1 1 115px; }
+.map-actions [data-action="submit-exam"] { flex-basis: 100%; }
 .map-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-top: 10px; }
 .map-grid button { position: relative; min-height: 31px; padding: 0; border: 1px solid var(--line); border-radius: 6px; color: var(--text); background: var(--white); font-size: 12px; }
 .map-grid button.filled { background: var(--sage); color: var(--green); }
