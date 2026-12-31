@@ -120,9 +120,43 @@ function statCard(label, value, detail, iconName, color) {
   return `<div class="stat panel">${iconTile(iconName, color)}<div><div class="stat-label">${label}</div><div class="stat-value">${value}<small>${detail}</small></div></div></div>`;
 }
 
+function studyTotals() {
+  const byChapter = new Map(chapters.map(chapter => [chapter.id, { total: 0, answered: 0, review: 0 }]));
+  const reviewIds = new Set(progress.wrong);
+  let answered = 0;
+  let correct = 0;
+  let review = 0;
+  for (const question of questions) {
+    const totals = byChapter.get(question.chapter);
+    const answer = progress.answered[question.id];
+    totals.total += 1;
+    if (typeof answer === 'boolean') {
+      totals.answered += 1;
+      answered += 1;
+      if (answer) correct += 1;
+    }
+    if (reviewIds.has(question.id)) {
+      totals.review += 1;
+      review += 1;
+    }
+  }
+  return { byChapter, answered, correct, review };
+}
+
+function chapterProgressCard(chapter, { total, answered, review }) {
+  const done = progress.completed.includes(chapter.id);
+  return `<article class="chapter-progress-card panel">
+    <div class="card-top">${iconTile(chapter.icon, chapter.color)}${done ? chip('학습 완료') : ''}</div>
+    <h3><a href="#concepts/${chapter.id}">${chapter.title}${icon('arrow_forward')}</a></h3>
+    <p>풀이 ${answered} / ${total}문항</p>
+    <progress value="${answered}" max="${total}" aria-label="${chapter.title} 문제 풀이 진행률"></progress>
+    ${review ? `<button class="btn secondary" data-action="review-chapter" data-value="${chapter.id}" aria-label="${chapter.title} 복습 ${review}문항 보기">복습 ${review}문항</button>` : '<p>복습 0문항</p>'}
+  </article>`;
+}
+
 function home() {
-  const answered = Object.values(progress.answered);
-  const accuracy = answered.length ? Math.round(answered.filter(Boolean).length / answered.length * 100) : 0;
+  const { byChapter, answered, correct, review } = studyTotals();
+  const accuracy = answered ? Math.round(correct / answered * 100) : 0;
   return `
     <div class="top-context"><span>${icon('home')} 학습 홈</span><span class="qualification">${icon('school')} 국가기술자격 · 제빵기능사</span></div>
     ${intro('제빵기능사 대시보드', '개념을 익히고, 문제를 풀며, 제빵기능사 시험을 준비하세요.')}
@@ -139,14 +173,14 @@ function home() {
       <div class="section-head"><div><h2 id="progress-title">나의 학습 현황</h2><p>학습은 이 브라우저에 자동으로 저장돼요.</p></div></div>
       <div class="stat-grid">
         ${statCard('완료한 개념 단원', progress.completed.length, ` / ${chapters.length}개`, 'menu_book', 'rose')}
-        ${statCard('풀어본 문제', answered.length, ` / ${questions.length}문항`, 'quiz', 'gold')}
+        ${statCard('풀어본 문제', answered, ` / ${questions.length}문항`, 'quiz', 'gold')}
         ${statCard('최근 답안 정답률', `${accuracy}%`, '', 'task_alt', 'sage')}
-        ${statCard('오답 노트', progress.wrong.length, '문항', 'bookmark', 'rose')}
+        ${statCard('오답 노트', review, '문항', 'bookmark', 'rose')}
       </div>
     </section>
     <section class="home-section" aria-labelledby="topics-title">
-      <div class="section-head"><div><h2 id="topics-title">핵심 학습 단원</h2><p>재료 준비부터 위생 관리까지, 필요한 개념을 순서대로 익혀요.</p></div>${link('전체 단원', 'concepts')}</div>
-      <div class="chapter-grid">${chapters.slice(0, 4).map(chapterCard).join('')}</div>
+      <div class="section-head"><h2 id="topics-title">단원별 학습 현황</h2>${link('전체 개념', 'concepts')}</div>
+      <div class="chapter-grid">${chapters.map(chapter => chapterProgressCard(chapter, byChapter.get(chapter.id))).join('')}</div>
     </section>
     ${sources()}
   `;
@@ -779,6 +813,11 @@ document.addEventListener('click', event => {
       break;
     }
     case 'start-exam': start('exam', mockPool()); break;
+    case 'review-chapter':
+      reviewFilter = value;
+      reviewSearch = '';
+      go('review');
+      break;
     case 'start-review':
     case 'start-review-quick':
       start('review', reviewCandidates(), type === 'start-review-quick' ? practiceSize : undefined);

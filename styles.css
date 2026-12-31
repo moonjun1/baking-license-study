@@ -180,6 +180,13 @@ main:focus, #question-title:focus { outline: none; }
 .card-top, .card-bottom { display: flex; justify-content: space-between; align-items: center; gap: 7px; }
 .chapter-card h3 { font-size: 16px; font-weight: 770; margin-top: 11px; }
 .chapter-card p { font-size: 12px; line-height: 1.55; margin: 5px 0 12px; }
+.chapter-progress-card { display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 13px; }
+.chapter-progress-card h3 { margin: 2px 0 0; font-size: 16px; }
+.chapter-progress-card h3 a { display: flex; justify-content: space-between; align-items: center; gap: 4px; overflow-wrap: anywhere; }
+.chapter-progress-card h3 a:hover { color: var(--accent); }
+.chapter-progress-card h3 .symbol { color: var(--accent); font-size: 16px; }
+.chapter-progress-card p { font-size: 12px; }
+.chapter-progress-card .btn { align-self: flex-start; min-height: 35px; margin: 0; }
 .card-bottom { margin-top: auto; color: var(--accent); font-size: 12px; font-weight: 700; }
 .card-bottom .symbol { font-size: 17px; }
 
