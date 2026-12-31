@@ -105,8 +105,8 @@ function home() {
     <section class="hero">
       <div class="hero-picture" aria-hidden="true"></div>
       <div class="hero-copy">
-        <span class="hero-tag"><span></span> 제빵기능사 필기 대비</span>
-        <h2>합격을 향한<br>첫 반죽을 시작해요.</h2>
+        <span class="hero-tag"><span></span> 2026~2027년 출제기준</span>
+        <h2>제빵기능사 필기,<br> 개념부터 실전까지</h2>
         <p>출제기준에 맞춘 핵심 개념과 실전 연습문제를<br class="desktop-break"> 한곳에서 공부하세요.</p>
         <div class="button-row">${link('개념 학습 시작', 'concepts', 'primary')}${link('모의고사 보기', 'exam', 'secondary', '')}</div>
       </div>
@@ -163,16 +163,24 @@ function chapterSelect(selected, name) {
 }
 
 function quiz() {
-  const count = quizFilter === 'all' ? questions.length : questions.filter(question => question.chapter === quizFilter).length;
+  const pool = questions.filter(question => quizFilter === 'all' || question.chapter === quizFilter);
+  const count = pool.length;
+  const applied = pool.filter(question => question.applied).length;
+  const label = quizFilter === 'all' ? '전체 단원' : chapterById.get(quizFilter).title;
   return `${intro('문제 풀기', '2026~2027년 출제기준을 바탕으로 만든 연습문제를 풀어 보세요.')}
+    <div class="toolbar">${chapterSelect(quizFilter, 'quiz-filter')}</div>
     <div class="mode-grid">
       <section class="panel mode-card">${iconTile('quiz', 'rose')}<h2>빠른 학습</h2><p>10문항을 풀고 문항마다 정답과 해설을 확인해요.</p>
-        ${chapterSelect(quizFilter, 'quiz-filter')}
+        <p class="selection-summary">${label} · ${practiceSize}문항</p>
         ${action('10문항 시작', 'start-quick')}
       </section>
       <section class="panel mode-card">${iconTile('library_books', 'gold')}<h2>문제은행 전체 풀기</h2><p>선택한 범위의 모든 문제를 풀이해요. 시간 제한은 없어요.</p>
-        <p class="selection-summary">${quizFilter === 'all' ? '전체 단원' : chapterById.get(quizFilter).title} · ${count}문항</p>
+        <p class="selection-summary">${label} · ${count}문항</p>
         ${action(`${count}문항 시작`, 'start-all', 'secondary')}
+      </section>
+      <section class="panel mode-card">${iconTile('calculate', 'sage')}<h2>응용 문제</h2><p>배합 계산과 작업 상황을 바탕으로 판단하는 문제를 풀어요.</p>
+        <p class="selection-summary">${label} · ${applied}문항</p>
+        ${action(`응용 ${applied}문항 시작`, 'start-applied', 'secondary')}
       </section>
     </div>
     <p class="fine-print">수록 문항은 학습용 창작 문제입니다.</p>${sources()}`;
@@ -201,8 +209,12 @@ function practicalPage() {
       ${tasks.map(task => {
         const key = task.name;
         const checked = progress.practical.includes(key);
-        return `<article class="panel practical-card"><div class="card-top">${iconTile(task.icon || 'bakery_dining', 'gold')}${chip(task.type)}</div>
-          <h2>${task.name}</h2><span class="task-duration">${icon('schedule')} ${task.duration}</span><p>${task.tip}</p>
+        return `<article class="panel practical-card"><div class="card-top">${iconTile('bakery_dining', 'gold')}${chip(`과제 ${task.number} · ${task.type}`)}</div>
+          <h2>${task.name}</h2><span class="task-duration">${icon('schedule')} ${task.duration}</span>
+          <dl class="task-specs"><div><dt>반죽 온도</dt><dd>${task.temperature}℃</dd></div>
+            ${task.portion ? `<div><dt>분할 중량</dt><dd>${task.portion}</dd></div>` : ''}
+            <div><dt>성형·제출</dt><dd>${task.quantity}</dd></div></dl>
+          <p>${task.tip}</p>
           <label class="check-label"><input type="checkbox" data-practical="${key}" ${checked ? 'checked' : ''}> 연습 완료</label></article>`;
       }).join('')}
     </div>${sources()}`;
@@ -459,9 +471,12 @@ document.addEventListener('click', event => {
     case 'start-chapter': start('practice', questions.filter(question => question.chapter === value)); break;
     case 'start-quick':
     case 'start-all':
-      start('practice', questions.filter(question => quizFilter === 'all' || question.chapter === quizFilter),
-        type === 'start-quick' ? practiceSize : undefined);
+    case 'start-applied': {
+      const pool = questions.filter(question => (quizFilter === 'all' || question.chapter === quizFilter)
+        && (type !== 'start-applied' || question.applied));
+      start('practice', pool, type === 'start-quick' ? practiceSize : undefined);
       break;
+    }
     case 'start-exam': start('exam', mockPool()); break;
     case 'start-review':
       start('review', progress.wrong.map(item => questionById.get(item))
