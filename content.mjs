@@ -117,10 +117,31 @@ export const chapters = [
 
 const qnet = 'https://www.q-net.or.kr';
 const criteriaTitle = encodeURIComponent('제빵기능사(2026.1.1~2027.12.31)');
+const practicalNotice = '5285537';
+
+function practicalAttachment(fileSeq, fileName) {
+  const params = new URLSearchParams({
+    id: 'cst00602s01', gSite: 'Q', gId: '', fileCode: 'R001', filePath: `bbs/Q006/Q006_${fileSeq}`,
+    fileName, fileSeq, artlSeq: practicalNotice, href: '0',
+  });
+  return `${qnet}/cst006.do?${params}`;
+}
+
 export const official = {
   exam: `${qnet}/crf005.do?id=crf00501&gSite=Q&gId=&jmCd=7893&jmNm=${encodeURIComponent('제빵기능사')}&jobSearch=N`,
   criteria: `${qnet}/cst006.do?id=cst00601&gSite=Q&gId=&page=1&schText=${criteriaTitle}&schType=T&brdId=Q006&code=1202`,
-  practical: { '2027': `${qnet}/cst006.do?id=cst00602&gSite=Q&gId=&artlSeq=5285537&brdId=Q006&code=1204` },
+  practical: { '2027': `${qnet}/cst006.do?id=cst00602&gSite=Q&gId=&artlSeq=${practicalNotice}&brdId=Q006&code=1204` },
+  practicalDocuments: {
+    archive: practicalAttachment('2273266', '제빵기능사 공개문제(2027).zip'),
+    changes: practicalAttachment('2273264', '2027년도 제과기능사 제빵기능사 실기시험 변경사항 안내_큐넷.pdf'),
+    merged: { name: 'merged.pdf', bytes: 1933736, sha256: '5de5a8c52370fa3588f838f64b26d0222378bb424ce38618e3e676ac6940e397' },
+  },
+};
+
+// First page of each task in the official 2027 archive's merged.pdf.
+const practicalDocumentPages = {
+  2: 31, 3: 37, 4: 40, 5: 43, 6: 46, 7: 49, 8: 52, 9: 55, 10: 1, 11: 4,
+  12: 7, 13: 10, 14: 13, 15: 16, 16: 19, 17: 22, 18: 25, 19: 28, 20: 34,
 };
 
 export const practical = [
@@ -144,5 +165,5 @@ export const practical = [
   [19, '버터롤', '롤빵', '3시간 30분', 27, '50g', '번데기 모양 24개', '삼각형의 폭과 길이를 일정하게 만든 뒤 넓은 쪽부터 말고 끝이 바닥 쪽에 오도록 놓으세요.'],
   [20, '통밀빵', '곡물빵', '3시간 30분', 25, '200g', '8개 · 길이 22~23cm', '반죽 상태와 목표 온도를 살피고 오트밀 토핑을 고르게 붙이세요. 제품별 표면 피복과 크기를 비교하세요.'],
 ].map(([number, name, type, duration, temperature, portion, quantity, tip]) => ({
-  number, name, type, duration, temperature, portion, quantity, tip,
+  number, name, type, duration, temperature, portion, quantity, tip, documentPage: practicalDocumentPages[number],
 }));

@@ -59,6 +59,7 @@ let quizFilter = 'all';
 let quizUnansweredOnly = false;
 let practicalSearch = '';
 let practicalFilter = 'all';
+let practicalPdfUrl = '';
 let reviewFilter = 'all';
 let reviewType = 'all';
 let reviewSearch = '';
@@ -395,9 +396,14 @@ function practicalResults(tasks) {
       <h2>${task.name}</h2><span class="task-duration">${icon('schedule')} ${task.duration}</span>
       <dl class="task-specs"><div><dt>반죽 온도</dt><dd>${task.temperature}℃</dd></div>
         ${task.portion ? `<div><dt>분할 중량</dt><dd>${task.portion}</dd></div>` : ''}
-        <div><dt>성형·제출</dt><dd>${task.quantity}</dd></div></dl>
+        <div><dt>성형·제출</dt><dd>${task.quantity}</dd></div>
+        <div><dt>개별 PDF</dt><dd>${task.number}.${task.name}.pdf</dd></div>
+        <div><dt>통합본</dt><dd>${task.documentPage}쪽</dd></div></dl>
       <p>${task.tip}</p>
-      <label class="check-label"><input type="checkbox" data-practical="${key}" aria-label="${key} 연습 완료" ${checked ? 'checked' : ''}> 연습 완료</label></article>`;
+      <div class="button-row practical-card-actions">
+        <label class="check-label"><input type="checkbox" data-practical="${key}" aria-label="${key} 연습 완료" ${checked ? 'checked' : ''}> 연습 완료</label>
+        ${practicalPdfUrl ? `<a class="btn secondary" href="${practicalPdfUrl}#page=${task.documentPage}" target="_blank" rel="noopener" aria-label="${key} 문제지 열기, ${task.documentPage}쪽">문제지 열기${icon('arrow_outward')}</a>` : ''}
+      </div></article>`;
   }).join('')}</div>`;
 }
 
@@ -406,7 +412,17 @@ function practicalPage() {
   return `${intro('실기 가이드', '공식 공개과제를 확인하고 연습한 품목을 기록하세요.')}
     <section class="panel practical-top">
       <div><h2>Q-Net 실기 공개과제</h2><p>과제별 배합, 제출 수량, 작업 시간은 응시 연도의 공식 문제지에서 확인하세요.</p></div>
-      ${external('2027년 공식 자료', official.practical['2027'])}
+      <div class="button-row">
+        ${external('제빵 문제지 ZIP', official.practicalDocuments.archive)}
+        ${external('실기 변경사항 PDF', official.practicalDocuments.changes)}
+        ${external('2027년 공식 자료', official.practical['2027'], 'ghost')}
+      </div>
+    </section>
+    <section class="panel practical-document">
+      <div><h2>통합 문제지 열기</h2><p>내려받은 공식 ZIP을 풀고 ${official.practicalDocuments.merged.name}를 선택하면 각 과제의 첫 페이지를 열 수 있어요.</p></div>
+      <label for="practical-document" class="select-label">통합 PDF 선택</label>
+      <input type="file" id="practical-document" accept="application/pdf,.pdf" aria-describedby="practical-document-status">
+      <p id="practical-document-status" aria-live="polite">${practicalPdfUrl ? '공식 2027년 통합본이 연결됐어요.' : '선택한 파일은 이 브라우저 안에서만 열어요.'}</p>
     </section>
     <div class="section-head practical-head"><div><h2>2027년 공개 과제 ${practical.length}개</h2><p>2027년부터 빵도넛은 공개 과제에서 제외됩니다.</p></div></div>
     <div class="toolbar practical-toolbar">
@@ -427,6 +443,30 @@ function refreshPracticalList(updateCards = true) {
   const message = practicalProgress(tasks.length);
   if (status.textContent !== message) status.textContent = message;
   if (updateCards) document.querySelector('#practical-results').innerHTML = practicalResults(tasks);
+}
+
+async function connectPracticalDocument(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const source = official.practicalDocuments.merged;
+  const status = document.querySelector('#practical-document-status');
+  status.textContent = '공식 통합본인지 확인 중이에요.';
+  try {
+    if (file.size !== source.bytes) throw new Error('Unexpected PDF size');
+    const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+    if (!input.isConnected || input.files[0] !== file) return;
+    const checksum = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+    if (checksum !== source.sha256) throw new Error('Unexpected PDF checksum');
+    if (practicalPdfUrl) URL.revokeObjectURL(practicalPdfUrl);
+    practicalPdfUrl = URL.createObjectURL(new Blob([file], { type: 'application/pdf' }));
+    status.textContent = '공식 2027년 통합본이 연결됐어요.';
+    refreshPracticalList();
+  } catch {
+    if (input.isConnected && input.files[0] === file) {
+      status.textContent = '통합본을 확인하지 못했어요. 2027년 공식 ZIP의 merged.pdf를 선택하거나 개별 PDF를 열어 주세요.';
+      input.value = '';
+    }
+  }
 }
 
 function updatePracticalSearch(value) {
@@ -984,6 +1024,10 @@ document.addEventListener('change', event => {
   if (control.id === 'practical-filter') {
     practicalFilter = control.value;
     refreshPracticalList();
+    return;
+  }
+  if (control.id === 'practical-document') {
+    void connectPracticalDocument(control);
     return;
   }
   if (control.id === 'quiz-filter') quizFilter = control.value;

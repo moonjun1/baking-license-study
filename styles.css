@@ -269,6 +269,12 @@ select { color: var(--ink); background: var(--surface); border: 1px solid #e6dcd
 .practical-top { padding: 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .practical-top h2 { font-size: 19px; margin-bottom: 4px; }
 .practical-top .btn { flex-shrink: 0; }
+.practical-top .button-row { flex: 0 1 43%; }
+.practical-document { margin-top: 12px; padding: 14px 20px; }
+.practical-document h2 { font-size: 18px; margin-bottom: 3px; }
+.practical-document .select-label { margin-top: 9px; }
+.practical-document input[type="file"] { display: block; max-width: 100%; margin: 4px 0; font-size: 13px; }
+.practical-document #practical-document-status { font-size: 13px; }
 .practical-toolbar { margin-top: 10px; }
 .check-label { display: inline-flex; align-items: center; gap: 8px; margin-top: 13px; color: var(--accent); font-size: 13px; font-weight: 700; cursor: pointer; }
 .check-label input { margin: 0; width: 16px; height: 16px; accent-color: var(--accent); }
@@ -415,7 +421,9 @@ progress::-moz-progress-bar { background: var(--accent); }
 .task-specs { background: #f9f1e9; border-radius: 9px; display: grid; gap: 3px; margin: 11px 0; padding: 9px 11px; font-size: 13px; }
 .task-specs div { display: grid; grid-template-columns: 67px minmax(0, 1fr); gap: 8px; }
 .task-specs dt { color: var(--muted); }
-.task-specs dd { margin: 0; font-weight: 680; }
+.task-specs dd { margin: 0; font-weight: 680; overflow-wrap: anywhere; }
+.practical-card-actions { margin-top: 9px; }
+.practical-card-actions .check-label { margin-top: 0; }
 
 @media (min-width: 1101px) {
   .mode-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
