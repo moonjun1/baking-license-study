@@ -33,6 +33,7 @@ let currentRoute = '';
 let conceptSearch = '';
 let quizFilter = 'all';
 let reviewFilter = 'all';
+let reviewSearch = '';
 let clockId;
 let storageAvailable = true;
 
@@ -220,14 +221,49 @@ function practicalPage() {
     </div>${sources()}`;
 }
 
+function reviewCandidates() {
+  const terms = reviewSearch.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  return progress.wrong.map(id => questionById.get(id)).filter(question => {
+    if (!question || (reviewFilter !== 'all' && question.chapter !== reviewFilter)) return false;
+    const text = `${question.prompt} ${question.choices.join(' ')} ${question.explanation}`.normalize('NFKC').toLowerCase();
+    return terms.every(term => text.includes(term));
+  });
+}
+
+function reviewResults(matches) {
+  if (!matches.length) {
+    return emptyState('조건에 맞는 오답이 없어요', '검색어를 바꾸거나 전체 단원에서 찾아보세요.', 'search');
+  }
+  return `<div class="button-row review-actions">
+      ${action(`${matches.length}문항 다시 풀기`, 'start-review')}
+      ${matches.length > practiceSize ? action(`${practiceSize}문항 빠른 복습`, 'start-review-quick', 'secondary', '') : ''}
+    </div>
+    <div class="lesson-stack">${matches.map(question => `<details class="panel wrong"><summary><span>${chip(chapterById.get(question.chapter).title)} <strong>${question.prompt}</strong></span>${icon('chevron_right')}</summary><div><strong>정답 · ${question.choices[0]}</strong><p>${question.explanation}</p>${link('관련 개념', `concepts/${question.chapter}`)}</div></details>`).join('')}</div>`;
+}
+
 function review() {
-  const wrong = progress.wrong.map(id => questionById.get(id)).filter(Boolean);
-  const filtered = wrong.filter(question => reviewFilter === 'all' || question.chapter === reviewFilter);
-  return `${intro('오답 노트', '틀린 문제와 미응답 모의고사 문항을 다시 풀고, 맞히면 목록에서 정리할 수 있어요.')}
-    ${wrong.length ? `<div class="toolbar">${chapterSelect(reviewFilter, 'review-filter')}${filtered.length ? action(`${filtered.length}문항 다시 풀기`, 'start-review') : ''}</div>` : ''}
-    ${!filtered.length ? emptyState(wrong.length ? '이 단원의 오답이 없어요' : '아직 저장된 오답이 없어요', '문제를 풀면 복습할 문항이 여기에 표시돼요.', 'bookmark', link('문제 풀기', 'quiz', 'secondary')) :
-      `<div class="lesson-stack">${filtered.map(question => `<details class="panel wrong"><summary><span>${chip(chapterById.get(question.chapter).title)} <strong>${question.prompt}</strong></span>${icon('chevron_right')}</summary><div><strong>정답 · ${question.choices[0]}</strong><p>${question.explanation}</p>${link('관련 개념', `concepts/${question.chapter}`)}</div></details>`).join('')}</div>`}
-  `;
+  const heading = intro('오답 노트', '틀린 문제와 미응답 모의고사 문항을 다시 풀고, 맞히면 목록에서 정리할 수 있어요.');
+  if (!progress.wrong.some(id => questionById.has(id))) {
+    return heading + emptyState('아직 저장된 오답이 없어요', '문제를 풀면 복습할 문항이 여기에 표시돼요.', 'bookmark', link('문제 풀기', 'quiz', 'secondary'));
+  }
+  const matches = reviewCandidates();
+  return `${heading}
+    <div class="toolbar">
+      <label class="search">${icon('search')}<input type="search" id="review-search" placeholder="문제나 해설 검색" aria-label="오답 검색"></label>
+      ${chapterSelect(reviewFilter, 'review-filter')}
+    </div>
+    <p class="toolbar-note review-count" id="review-count" role="status">일치하는 오답 ${matches.length}문항</p>
+    <div id="review-results">${reviewResults(matches)}</div>`;
+}
+
+function updateReviewSearch(value) {
+  if (value === reviewSearch) return;
+  reviewSearch = value;
+  const matches = reviewCandidates();
+  const count = document.querySelector('#review-count');
+  const label = `일치하는 오답 ${matches.length}문항`;
+  if (count.textContent !== label) count.textContent = label;
+  document.querySelector('#review-results').innerHTML = reviewResults(matches);
 }
 
 function shuffle(array) {
@@ -414,6 +450,8 @@ function render(moveFocus = false) {
   document.title = `${nav.find(([route]) => route === section)?.[2] ?? '학습 홈'} · 빵굽는 노트`;
   const search = document.querySelector('#concept-search');
   if (search) search.value = conceptSearch;
+  const wrongSearch = document.querySelector('#review-search');
+  if (wrongSearch) wrongSearch.value = reviewSearch;
   if (session && !session.finished && session.endsAt) {
     clockId = setInterval(updateClock, 1000);
     updateClock();
@@ -488,8 +526,8 @@ document.addEventListener('click', event => {
     }
     case 'start-exam': start('exam', mockPool()); break;
     case 'start-review':
-      start('review', progress.wrong.map(item => questionById.get(item))
-        .filter(question => question && (reviewFilter === 'all' || reviewFilter === question.chapter)));
+    case 'start-review-quick':
+      start('review', reviewCandidates(), type === 'start-review-quick' ? practiceSize : undefined);
       break;
     case 'option':
       if (session.checked[id]) break;
@@ -546,6 +584,11 @@ document.addEventListener('input', event => {
     conceptSearch = event.target.value;
     document.querySelector('#concept-results').innerHTML = chapterGrid(conceptSearch);
   }
+  if (event.target.id === 'review-search' && !event.isComposing) updateReviewSearch(event.target.value);
+});
+
+document.addEventListener('compositionend', event => {
+  if (event.target.id === 'review-search') updateReviewSearch(event.target.value);
 });
 
 document.addEventListener('change', event => {
