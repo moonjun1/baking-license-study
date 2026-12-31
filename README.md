@@ -18,6 +18,8 @@ python3 -m http.server 3000
 
 브라우저에서 <http://localhost:3000>으로 접속합니다. 별도 빌드와 서버 데이터베이스가 필요 없는 정적 웹앱입니다. 진도와 진행 중인 퀴즈는 접속한 브라우저의 로컬 저장소에 저장합니다.
 
+모바일 키보드로 메뉴를 열면 현재 학습 항목으로 이동합니다. Esc로 메뉴를 닫으면 메뉴 버튼으로 돌아옵니다.
+
 ## 학습 자료
 
 - [Q-Net 제빵기능사 종목 정보](https://www.q-net.or.kr/crf005.do?id=crf00501&gSite=Q&gId=&jmCd=7893&jmNm=%EC%A0%9C%EB%B9%B5%EA%B8%B0%EB%8A%A5%EC%82%AC&jobSearch=N)

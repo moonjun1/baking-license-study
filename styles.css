@@ -340,15 +340,16 @@ progress::-moz-progress-bar { background: var(--accent); }
 }
 
 @media (max-width: 720px) {
+  body.mobile-menu-open { overflow: hidden; }
   .mobile-header { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; justify-content: space-between; padding: 9px 15px; min-height: 55px; border-bottom: 1px solid var(--line); background: #fffefa; }
   .mobile-brand { display: flex; align-items: center; gap: 8px; font-weight: 800; }
   .mobile-brand .tile { width: 32px; height: 32px; border-radius: 9px; }
   .mobile-brand .symbol { font-size: 20px; }
   .menu-toggle { display: grid; place-items: center; min-width: 41px; min-height: 38px; border: 1px solid var(--line); border-radius: 8px; color: var(--accent); background: var(--surface); }
   .sidebar { display: none; }
-  .sidebar.open { display: flex; inset: 55px auto 0 0; width: min(80vw, 246px); z-index: 3; }
+  .sidebar.open { display: flex; inset: 55px auto 0 0; width: min(80vw, 246px); z-index: 3; overscroll-behavior: contain; }
   .sidebar .brand { display: none; }
-  .menu-shade { display: block; position: fixed; z-index: 2; inset: 55px 0 0; border: 0; background: #2c211c50; }
+  .menu-shade:not([hidden]) { display: block; position: fixed; z-index: 2; inset: 55px 0 0; background: #2c211c50; }
   .content { padding: 19px 15px 19px; margin-left: 0; }
   .page-intro { margin: 13px 0 19px; }
   .hero { min-height: 275px; }

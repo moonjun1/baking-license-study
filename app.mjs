@@ -17,6 +17,7 @@ const mockDuration = 60 * 60 * 1000;
 const passPercent = 60;
 const practiceSize = 10;
 const examDate = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
+const mobileMenuLayout = window.matchMedia('(max-width: 720px)');
 
 function restoreProgress() {
   try {
@@ -616,9 +617,9 @@ function render(moveFocus = false) {
   const progressPercent = Math.round(progress.completed.length / chapters.length * 100);
   app.innerHTML = `
     <div class="mobile-header"><a href="#home" class="mobile-brand">${iconTile('bakery_dining', 'brand-tile')}빵굽는 노트</a>
-      <button class="menu-toggle" data-action="menu" aria-expanded="${menuOpen}" aria-controls="sidebar" aria-label="${menuOpen ? '메뉴 닫기' : '메뉴 열기'}">${icon(menuOpen ? 'close' : 'menu')}</button></div>
-    ${menuOpen ? '<button class="menu-shade" data-action="menu" aria-label="메뉴 닫기"></button>' : ''}
-    <aside id="sidebar" class="sidebar ${menuOpen ? 'open' : ''}">
+      <button class="menu-toggle" data-action="menu" aria-controls="sidebar"></button></div>
+    <div class="menu-shade" aria-hidden="true" hidden></div>
+    <aside id="sidebar" class="sidebar">
       <a class="brand" href="#home">${iconTile('bakery_dining', 'brand-tile')}<span><strong>빵굽는 노트</strong><small>제빵기능사 공부 기록</small></span></a>
       <nav class="navigation" aria-label="학습 메뉴">
         ${nav.map(([route, symbol, label]) => `<a href="#${route}" class="${section === route ? 'active' : ''}" ${section === route ? 'aria-current="page"' : ''}>${icon(symbol)}<span>${label}</span>${section === route ? '<i></i>' : ''}</a>`).join('')}
@@ -631,6 +632,7 @@ function render(moveFocus = false) {
       ${!storageAvailable ? '<p class="fine-print" role="status">이 브라우저에서는 학습 기록을 저장할 수 없어 페이지를 닫으면 기록이 사라질 수 있어요.</p>' : ''}
     </main>
     <dialog id="concept-preview" aria-labelledby="concept-preview-title"></dialog>`;
+  syncMobileMenu();
   document.title = `${nav.find(([route]) => route === section)?.[2] ?? '학습 홈'} · 빵굽는 노트`;
   const search = document.querySelector('#concept-search');
   if (search) search.value = conceptSearch;
@@ -642,7 +644,9 @@ function render(moveFocus = false) {
     clockId = setInterval(updateClock, 1000);
     updateClock();
   }
-  if (moveFocus) {
+  if (moveFocus && menuOpen) {
+    focusMenuLink();
+  } else if (moveFocus) {
     window.scrollTo(0, 0);
     (document.querySelector('#question-title') ?? document.querySelector('#main')).focus({ preventScroll: true });
   }
@@ -661,10 +665,32 @@ function onRoute() {
   render(true);
 }
 
+function syncMobileMenu() {
+  const toggle = document.querySelector('.menu-toggle');
+  toggle.setAttribute('aria-expanded', String(menuOpen));
+  toggle.setAttribute('aria-label', menuOpen ? '메뉴 닫기' : '메뉴 열기');
+  toggle.innerHTML = icon(menuOpen ? 'close' : 'menu');
+  document.querySelector('#sidebar').classList.toggle('open', menuOpen);
+  document.querySelector('.menu-shade').hidden = !menuOpen;
+  for (const element of document.querySelectorAll('#main, .mobile-brand, .skip')) {
+    element.inert = menuOpen;
+    if (menuOpen) element.setAttribute('aria-hidden', 'true');
+    else element.removeAttribute('aria-hidden');
+  }
+  document.body.classList.toggle('mobile-menu-open', menuOpen);
+}
+
+function focusMenuLink() {
+  (document.querySelector('#sidebar .navigation [aria-current="page"]')
+    ?? document.querySelector('#sidebar .navigation a'))?.focus();
+}
+
 function toggleMenu() {
+  if (!mobileMenuLayout.matches) return;
   menuOpen = !menuOpen;
-  render();
-  document.querySelector('.menu-toggle')?.focus();
+  syncMobileMenu();
+  if (menuOpen) focusMenuLink();
+  else restoreControl('.menu-toggle');
 }
 
 function restoreControl(selector) {
@@ -678,7 +704,7 @@ document.addEventListener('click', event => {
     return;
   }
   const menuLink = event.target.closest('.sidebar a, .mobile-brand');
-  if (menuOpen && menuLink && menuLink.hash === location.hash) {
+  if (menuOpen && (event.target.closest('.menu-shade') || menuLink?.hash === location.hash)) {
     toggleMenu();
     return;
   }
@@ -823,7 +849,27 @@ document.addEventListener('change', event => {
 });
 
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && menuOpen && !document.querySelector('#concept-preview').open) toggleMenu();
+  if (!menuOpen || document.querySelector('#concept-preview').open) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    toggleMenu();
+  }
+  if (event.key === 'Tab') {
+    const toggle = document.querySelector('.menu-toggle');
+    const links = document.querySelectorAll('#sidebar .navigation a, #sidebar > a.btn');
+    const last = links[links.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey ? active === toggle : active === last) {
+      event.preventDefault();
+      (event.shiftKey ? last : toggle)?.focus();
+    }
+  }
+});
+mobileMenuLayout.addEventListener('change', event => {
+  if (event.matches || !menuOpen) return;
+  menuOpen = false;
+  syncMobileMenu();
+  if (!document.querySelector('#sidebar').contains(document.activeElement)) focusMenuLink();
 });
 window.addEventListener('hashchange', onRoute);
 onRoute();
