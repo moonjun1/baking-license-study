@@ -258,6 +258,22 @@ function passed(correct, total) {
   return correct * 100 >= total * passPercent;
 }
 
+function examTrend(scores) {
+  if (scores.length < 2) return '';
+  const recent = scores.slice(0, 6).reverse();
+  const firstAttempt = scores.length - recent.length + 1;
+  const change = scores[0] - scores[1];
+  const comparison = change === 0 ? '직전 응시와 같은 점수' : `직전 응시보다 ${Math.abs(change)}점 ${change > 0 ? '상승' : '하락'}`;
+  return `<figure class="panel exam-trend" aria-labelledby="exam-trend-title">
+    <figcaption class="exam-trend-caption"><div><h3 id="exam-trend-title">최근 ${recent.length}회 점수 변화</h3><p>${comparison}</p></div>
+      <p class="exam-trend-legend">합격 기준 ${passPercent}점</p></figcaption>
+    <ol class="exam-trend-bars" role="list" style="--trend-target:${passPercent}%">
+      ${recent.map((score, index) => `<li><strong>${score}점</strong><span class="exam-trend-track" aria-hidden="true">
+        <span class="exam-trend-bar" style="--trend-score:${score}%"></span></span><span>${firstAttempt + index}회</span></li>`).join('')}
+    </ol>
+  </figure>`;
+}
+
 function examHistory() {
   const history = progress.examHistory;
   if (!history.length) return '';
@@ -269,6 +285,7 @@ function examHistory() {
       <div><dt>최근 점수</dt><dd>${scores[0]}점</dd></div>
       <div><dt>최고 점수</dt><dd>${Math.max(...scores)}점</dd></div>
     </dl>
+    ${examTrend(scores)}
     <ol class="panel exam-history-list">${history.map(({ total, correct, unanswered, submittedAt }, index) => `<li>
       <div>${submittedAt ? `<time datetime="${new Date(submittedAt).toISOString()}">${examDate.format(submittedAt)}</time>` : '<strong>이전 모의고사</strong>'}
         <p>정답 ${correct} / ${total}문항 · 미응답 ${unanswered}문항</p></div>
