@@ -278,7 +278,17 @@ progress::-moz-progress-bar { background: var(--accent); }
 .result .button-row { justify-content: center; margin-top: 17px; }
 .score { color: var(--accent); font-weight: 840; line-height: 1.2; font-size: 52px; }
 .score small { font-size: 20px; margin-left: 3px; }
+.result-topics { margin-top: 22px; }
+.result-topic-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr)); gap: 10px; }
+.result-topic { display: grid; gap: 7px; padding: 13px 15px; }
+.result-topic-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; }
+.result-topic-head h3 { font-size: 16px; }
+.result-topic-head strong { color: var(--accent); font-size: 13px; }
+.result-topic meter { display: block; width: 100%; height: 12px; accent-color: var(--accent); }
+.result-topic p { font-size: 13px; }
+.result-topic .btn { min-height: 34px; padding: 6px 9px; }
 .session-review { margin-top: 22px; }
+#result-explanations { scroll-margin-top: 75px; }
 .chip.positive { color: var(--green); background: var(--sage); }
 
 @media (max-width: 1100px) {

@@ -34,6 +34,7 @@ let conceptSearch = '';
 let quizFilter = 'all';
 let reviewFilter = 'all';
 let reviewSearch = '';
+let resultChapter = null;
 let clockId;
 let storageAvailable = true;
 
@@ -283,6 +284,7 @@ function start(kind, pool, size = pool.length) {
   }
   const selected = shuffle(pool).slice(0, size);
   if (!selected.length) return;
+  resultChapter = null;
   progress.session = {
     kind, ids: selected.map(question => question.id),
     orders: Object.fromEntries(selected.map(question => [question.id, shuffle([0, 1, 2, 3])])),
@@ -328,12 +330,50 @@ function finish() {
   render(true);
 }
 
+function chapterResults(results) {
+  const ordered = [...results.entries()].sort(([, first], [, second]) =>
+    first.correct * second.total - second.correct * first.total);
+  return `<section class="result-topics" aria-labelledby="result-topics-title">
+    <div class="section-head"><div><h2 id="result-topics-title">단원별 결과</h2><p>정답률이 낮은 단원부터 확인할 수 있어요.</p></div></div>
+    <div class="result-topic-grid">${ordered.map(([chapterId, { total, correct, unanswered }]) => {
+      const chapter = chapterById.get(chapterId);
+      const wrong = total - correct - unanswered;
+      const needsReview = wrong + unanswered;
+      return `<article class="panel result-topic">
+        <div class="result-topic-head"><h3>${chapter.title}</h3><strong>${correct} / ${total} 정답</strong></div>
+        <meter min="0" max="${total}" value="${correct}" aria-label="${chapter.title} 정답 수"></meter>
+        <p>오답 ${wrong}문항 · 미응답 ${unanswered}문항</p>
+        <div class="button-row">
+          ${needsReview ? `<button class="btn secondary" data-action="filter-result" data-value="${chapterId}" aria-label="${chapter.title} 복습할 ${needsReview}문항 보기">복습할 ${needsReview}문항</button>` : ''}
+          ${link('개념 보기', `concepts/${chapterId}`)}
+        </div>
+      </article>`;
+    }).join('')}</div>
+  </section>`;
+}
+
 function result(session) {
-  const good = session.ids.filter(id => session.answers[id] === 0).length;
-  const unanswered = session.ids.filter(id => session.answers[id] === undefined).length;
-  const wrong = session.ids.length - good - unanswered;
+  const rows = session.ids.map((id, index) => ({ question: questionById.get(id), answer: session.answers[id], index }));
+  const chapterTotals = new Map();
+  let good = 0;
+  let unanswered = 0;
+  for (const { question, answer } of rows) {
+    if (!chapterTotals.has(question.chapter)) chapterTotals.set(question.chapter, { total: 0, correct: 0, unanswered: 0 });
+    const totals = chapterTotals.get(question.chapter);
+    totals.total += 1;
+    if (answer === 0) {
+      totals.correct += 1;
+      good += 1;
+    } else if (answer === undefined) {
+      totals.unanswered += 1;
+      unanswered += 1;
+    }
+  }
+  const wrong = rows.length - good - unanswered;
   const score = Math.round(good / session.ids.length * 100);
   const examResult = session.kind === 'exam';
+  const chapter = examResult ? chapterById.get(resultChapter) : undefined;
+  const explanations = chapter ? rows.filter(({ question, answer }) => question.chapter === chapter.id && answer !== 0) : rows;
   return `${intro('풀이 결과', sessionTitles[session.kind])}
     <section class="panel result">
       ${iconTile('trophy', good / session.ids.length >= 0.6 ? 'sage' : 'gold')}
@@ -342,10 +382,11 @@ function result(session) {
       <p>정답 ${good}개 · 오답 ${wrong}개${unanswered ? ` · 미응답 ${unanswered}개` : ''}</p>
       <div class="button-row">${link('오답 노트', 'review', 'primary')}${link('학습 홈', 'home', 'secondary', '')}</div>
     </section>
-    <div class="section-head session-review"><div><h2>정답 및 해설</h2><p>문항을 펼치면 선택한 답과 해설을 볼 수 있어요.</p></div></div>
-    <div class="lesson-stack">${session.ids.map((id, index) => {
-      const question = questionById.get(id);
-      const answer = session.answers[id];
+    ${examResult ? chapterResults(chapterTotals) : ''}
+    <div class="section-head session-review"><div><h2 id="result-explanations" tabindex="-1">${chapter ? `${chapter.title} 해설` : '정답 및 해설'}</h2><p>${chapter ? `오답과 미응답 ${explanations.length}문항` : '문항을 펼치면 선택한 답과 해설을 볼 수 있어요.'}</p></div>
+      ${chapter ? action('전체 해설 보기', 'filter-result', 'secondary', '') : ''}
+    </div>
+    <div class="lesson-stack result-explanations">${explanations.map(({ question, answer, index }) => {
       const status = answer === 0 ? '정답' : answer === undefined ? '미응답' : '오답';
       return `<details class="panel wrong"><summary><span><span class="chip ${answer === 0 ? 'positive' : ''}">${status}</span> <strong>${index + 1}. ${question.prompt}</strong></span>${icon('chevron_right')}</summary>
         <div><p>선택한 답 · ${question.choices[answer] ?? '미응답'}</p><strong>정답 · ${question.choices[0]}</strong><p>${question.explanation}</p>${link('관련 개념', `concepts/${question.chapter}`)}</div></details>`;
@@ -575,6 +616,11 @@ document.addEventListener('click', event => {
       if (window.confirm(missing ? `아직 답하지 않은 ${missing}문항이 있어요. 시험을 제출할까요?` : '모의고사를 제출할까요?')) finish();
       break;
     }
+    case 'filter-result':
+      resultChapter = value || null;
+      render();
+      document.querySelector('#result-explanations')?.focus();
+      break;
     case 'finish': finish(); break;
   }
 });
