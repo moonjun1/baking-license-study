@@ -14,7 +14,9 @@ const sessionTitles = { practice: '문제 풀기', exam: 'CBT 모의고사', rev
 const storageKey = 'baking-license-study-v1';
 const mockSize = 60;
 const mockDuration = 60 * 60 * 1000;
+const passPercent = 60;
 const practiceSize = 10;
+const examDate = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' });
 
 function restoreProgress() {
   try {
@@ -28,6 +30,10 @@ const progress = {
   completed: [], answered: {}, wrong: [], practical: [], session: null,
   ...restoreProgress(),
 };
+if (!Array.isArray(progress.examHistory)) {
+  const session = progress.session;
+  progress.examHistory = session?.kind === 'exam' && session.finished ? [examSummary(session)] : [];
+}
 let menuOpen = false;
 let currentRoute = '';
 let conceptSearch = '';
@@ -191,13 +197,54 @@ function quiz() {
 }
 
 function exam() {
+  const latest = progress.session;
+  const examSession = latest?.kind === 'exam';
   return `${intro('CBT 모의고사', '필기시험과 같은 문항 수와 시간으로 실력을 점검하세요.')}
     <section class="panel exam-start">
       ${iconTile('timer', 'rose')}<h2>제빵기능사 필기 모의고사</h2>
       <p>4지선다 연습문항을 풀고 제출 후 점수와 해설을 확인할 수 있어요.</p>
       <div class="exam-facts"><div><strong>60문항</strong><span>4지선다</span></div><div><strong>60분</strong><span>제한 시간</span></div><div><strong>36문항</strong><span>합격 기준 · 60점</span></div></div>
-      ${action('모의고사 시작', 'start-exam')}
-    </section>${sources()}`;
+      <div class="button-row exam-actions">
+        ${action('모의고사 시작', 'start-exam')}
+        ${examSession ? link(latest.finished ? '최근 결과 보기' : '시험 이어서 풀기', 'session', 'secondary', '') : ''}
+      </div>
+    </section>${examHistory()}${sources()}`;
+}
+
+function examSummary(session, submittedAt = null) {
+  return {
+    total: session.ids.length,
+    correct: session.ids.filter(id => session.answers[id] === 0).length,
+    unanswered: session.ids.filter(id => session.answers[id] === undefined).length,
+    submittedAt,
+  };
+}
+
+function scorePercent(correct, total) {
+  return Math.round(correct * 100 / total);
+}
+
+function passed(correct, total) {
+  return correct * 100 >= total * passPercent;
+}
+
+function examHistory() {
+  const history = progress.examHistory;
+  if (!history.length) return '';
+  const scores = history.map(({ correct, total }) => scorePercent(correct, total));
+  return `<section class="result-topics" aria-labelledby="exam-history-title">
+    <div class="section-head"><div><h2 id="exam-history-title">모의고사 기록</h2><p>응시할 때마다 이 브라우저에 결과가 저장돼요.</p></div></div>
+    <dl class="exam-history-totals">
+      <div><dt>응시 횟수</dt><dd>${history.length}회</dd></div>
+      <div><dt>최근 점수</dt><dd>${scores[0]}점</dd></div>
+      <div><dt>최고 점수</dt><dd>${Math.max(...scores)}점</dd></div>
+    </dl>
+    <ol class="panel exam-history-list">${history.map(({ total, correct, unanswered, submittedAt }, index) => `<li>
+      <div>${submittedAt ? `<time datetime="${new Date(submittedAt).toISOString()}">${examDate.format(submittedAt)}</time>` : '<strong>이전 모의고사</strong>'}
+        <p>정답 ${correct} / ${total}문항 · 미응답 ${unanswered}문항</p></div>
+      <div class="exam-history-score"><strong>${scores[index]}점</strong><span class="chip ${passed(correct, total) ? 'positive' : ''}">${passed(correct, total) ? '기준 달성' : '기준 미달'}</span></div>
+    </li>`).join('')}</ol>
+  </section>`;
 }
 
 function practicalPage() {
@@ -326,6 +373,8 @@ function finish() {
         record(id, session.answers[id] === 0);
       }
     }
+    const submittedAt = Math.min(Date.now(), session.endsAt ?? Infinity);
+    progress.examHistory.unshift(examSummary(session, submittedAt));
   }
   session.finished = true;
   save();
@@ -372,14 +421,14 @@ function result(session) {
     }
   }
   const wrong = rows.length - good - unanswered;
-  const score = Math.round(good / session.ids.length * 100);
+  const score = scorePercent(good, rows.length);
   const examResult = session.kind === 'exam';
   const chapter = examResult ? chapterById.get(resultChapter) : undefined;
   const explanations = chapter ? rows.filter(({ question, answer }) => question.chapter === chapter.id && answer !== 0) : rows;
   return `${intro('풀이 결과', sessionTitles[session.kind])}
     <section class="panel result">
-      ${iconTile('trophy', good / session.ids.length >= 0.6 ? 'sage' : 'gold')}
-      <h2>${examResult ? (good * 100 >= session.ids.length * 60 ? '합격 기준 달성' : '합격 기준까지 조금 더 연습해요') : '풀이를 마쳤어요'}</h2>
+      ${iconTile('trophy', passed(good, rows.length) ? 'sage' : 'gold')}
+      <h2>${examResult ? (passed(good, rows.length) ? '합격 기준 달성' : '합격 기준까지 조금 더 연습해요') : '풀이를 마쳤어요'}</h2>
       <div class="score">${score}<small>점</small></div>
       <p>정답 ${good}개 · 오답 ${wrong}개${unanswered ? ` · 미응답 ${unanswered}개` : ''}</p>
       <div class="button-row">${link('오답 노트', 'review', 'primary')}${link('학습 홈', 'home', 'secondary', '')}</div>
