@@ -265,6 +265,7 @@ select { color: var(--ink); background: var(--surface); border: 1px solid #e6dcd
 .exam-history-list time { font-weight: 700; }
 .exam-history-list p { font-size: 13px; }
 .exam-history-score { display: flex; align-items: center; gap: 8px; color: var(--accent); }
+.exam-history-score .btn { min-height: 34px; padding: 6px 9px; }
 .practical-top { padding: 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .practical-top h2 { font-size: 19px; margin-bottom: 4px; }
 .practical-top .btn { flex-shrink: 0; }

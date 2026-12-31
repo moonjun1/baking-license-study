@@ -32,9 +32,16 @@ const progress = {
   completed: [], answered: {}, wrong: [], practical: [], session: null,
   ...restoreProgress(),
 };
-if (!Array.isArray(progress.examHistory)) {
-  const session = progress.session;
-  progress.examHistory = session?.kind === 'exam' && session.finished ? [examSummary(session)] : [];
+if (!Array.isArray(progress.examHistory)) progress.examHistory = [];
+if (progress.session?.kind === 'exam' && progress.session.finished) {
+  const latest = progress.examHistory[0];
+  if (!latest?.result) {
+    const recovered = examRecord(progress.session, latest?.submittedAt ?? null, progress.examHistory.length || 1);
+    if (!latest) progress.examHistory.push(recovered);
+    else if (latest.total === recovered.total && latest.correct === recovered.correct && latest.unanswered === recovered.unanswered) {
+      progress.examHistory[0] = { ...latest, id: recovered.id, result: recovered.result };
+    }
+  }
 }
 if (!progress.wrongAnswers || typeof progress.wrongAnswers !== 'object' || Array.isArray(progress.wrongAnswers)) {
   progress.wrongAnswers = {};
@@ -295,12 +302,14 @@ function exam() {
     </section>${examHistory()}${sources()}`;
 }
 
-function examSummary(session, submittedAt = null) {
+function examRecord(session, submittedAt, attempt) {
   return {
+    id: `attempt-${submittedAt ?? 'previous'}-${attempt}`,
     total: session.ids.length,
     correct: session.ids.filter(id => session.answers[id] === 0).length,
     unanswered: session.ids.filter(id => session.answers[id] === undefined).length,
     submittedAt,
+    result: { ids: [...session.ids], answers: { ...session.answers }, marked: [...(session.marked ?? [])] },
   };
 }
 
@@ -340,12 +349,23 @@ function examHistory() {
       <div><dt>최고 점수</dt><dd>${Math.max(...scores)}점</dd></div>
     </dl>
     ${examTrend(scores)}
-    <ol class="panel exam-history-list">${history.map(({ total, correct, unanswered, submittedAt }, index) => `<li>
+    <ol class="panel exam-history-list">${history.map(({ id, total, correct, unanswered, submittedAt, result }, index) => `<li>
       <div>${submittedAt ? `<time datetime="${new Date(submittedAt).toISOString()}">${examDate.format(submittedAt)}</time>` : '<strong>이전 모의고사</strong>'}
         <p>정답 ${correct} / ${total}문항 · 미응답 ${unanswered}문항</p></div>
-      <div class="exam-history-score"><strong>${scores[index]}점</strong><span class="chip ${passed(correct, total) ? 'positive' : ''}">${passed(correct, total) ? '기준 달성' : '기준 미달'}</span></div>
+      <div class="exam-history-score"><strong>${scores[index]}점</strong><span class="chip ${passed(correct, total) ? 'positive' : ''}">${passed(correct, total) ? '기준 달성' : '기준 미달'}</span>
+        ${result ? `<a class="btn secondary" href="#exam/${encodeURIComponent(id)}" aria-label="${history.length - index}회 모의고사 해설 보기">해설 보기</a>` : ''}</div>
     </li>`).join('')}</ol>
   </section>`;
+}
+
+function archivedExamResult(id) {
+  const index = progress.examHistory.findIndex(record => record.id && encodeURIComponent(record.id) === id);
+  const record = progress.examHistory[index];
+  const back = link('모의고사 기록', 'exam', 'back', 'arrow_back');
+  if (!record?.result) return back + emptyState('해당 시험의 해설 기록을 찾을 수 없어요', '모의고사 기록으로 돌아가 다른 시험을 선택하세요.', 'history');
+  const attempt = progress.examHistory.length - index;
+  const date = record.submittedAt ? ` · ${examDate.format(record.submittedAt)}` : '';
+  return back + result({ kind: 'exam', ...record.result }, `CBT 모의고사 ${attempt}회${date}`);
 }
 
 function practicalCandidates() {
@@ -550,7 +570,7 @@ function finish() {
   if (session.kind === 'exam') {
     for (const id of session.ids) record(id, session.answers[id]);
     const submittedAt = Math.min(Date.now(), session.endsAt ?? Infinity);
-    progress.examHistory.unshift(examSummary(session, submittedAt));
+    progress.examHistory.unshift(examRecord(session, submittedAt, progress.examHistory.length + 1));
   }
   session.finished = true;
   save();
@@ -581,7 +601,7 @@ function chapterResults(results) {
   </section>`;
 }
 
-function result(session) {
+function result(session, subtitle = sessionTitles[session.kind]) {
   const examResult = session.kind === 'exam';
   const markedIds = new Set(examResult ? session.marked : []);
   const rows = session.ids.map((id, index) => ({ question: questionById.get(id), answer: session.answers[id], index, marked: markedIds.has(id) }));
@@ -589,27 +609,26 @@ function result(session) {
   let good = 0;
   let unanswered = 0;
   for (const { question, answer } of rows) {
+    if (answer === 0) good += 1;
+    else if (answer === undefined) unanswered += 1;
+    if (!question) continue;
     if (!chapterTotals.has(question.chapter)) chapterTotals.set(question.chapter, { total: 0, correct: 0, unanswered: 0 });
     const totals = chapterTotals.get(question.chapter);
     totals.total += 1;
-    if (answer === 0) {
-      totals.correct += 1;
-      good += 1;
-    } else if (answer === undefined) {
-      totals.unanswered += 1;
-      unanswered += 1;
-    }
+    if (answer === 0) totals.correct += 1;
+    else if (answer === undefined) totals.unanswered += 1;
   }
   const wrong = rows.length - good - unanswered;
   const score = scorePercent(good, rows.length);
   const chapter = examResult ? chapterById.get(resultFilter) : undefined;
-  const markedRows = rows.filter(row => row.marked);
+  const availableRows = rows.filter(row => row.question);
+  const markedRows = availableRows.filter(row => row.marked);
   const markedOnly = resultFilter === 'marked' && markedRows.length > 0;
-  let explanations = rows;
+  let explanations = availableRows;
   let explanationTitle = '정답 및 해설';
   let explanationNote = '문항을 펼치면 선택한 답과 해설을 볼 수 있어요.';
   if (chapter) {
-    explanations = rows.filter(({ question, answer }) => question.chapter === chapter.id && answer !== 0);
+    explanations = availableRows.filter(({ question, answer }) => question.chapter === chapter.id && answer !== 0);
     explanationTitle = `${chapter.title} 해설`;
     explanationNote = `오답과 미응답 ${explanations.length}문항`;
   } else if (markedOnly) {
@@ -617,7 +636,7 @@ function result(session) {
     explanationTitle = '표시한 문항 해설';
     explanationNote = `시험 중 나중에 보기로 표시한 ${markedRows.length}문항`;
   }
-  return `${intro('풀이 결과', sessionTitles[session.kind])}
+  return `${intro('풀이 결과', subtitle)}
     <section class="panel result">
       ${iconTile('trophy', passed(good, rows.length) ? 'sage' : 'gold')}
       <h2>${examResult ? (passed(good, rows.length) ? '합격 기준 달성' : '합격 기준까지 조금 더 연습해요') : '풀이를 마쳤어요'}</h2>
@@ -627,11 +646,11 @@ function result(session) {
         ${markedRows.length ? action(`표시한 ${markedRows.length}문항 보기`, 'filter-result', 'secondary', 'bookmark', 'marked') : ''}
         ${link('학습 홈', 'home', 'secondary', '')}</div>
     </section>
-    ${examResult ? chapterResults(chapterTotals) : ''}
+    ${examResult && chapterTotals.size ? chapterResults(chapterTotals) : ''}
     <div class="section-head session-review"><div><h2 id="result-explanations" tabindex="-1">${explanationTitle}</h2><p>${explanationNote}</p></div>
       ${chapter || markedOnly ? action('전체 해설 보기', 'filter-result', 'secondary', '') : ''}
     </div>
-    <div class="lesson-stack result-explanations">${explanations.map(({ question, answer, index, marked }) => {
+    <div class="lesson-stack result-explanations">${!explanations.length ? '<p>저장된 문항의 해설을 찾을 수 없어요.</p>' : ''}${explanations.map(({ question, answer, index, marked }) => {
       const status = answer === 0 ? '정답' : answer === undefined ? '미응답' : '오답';
       return `<details class="panel wrong"><summary><span><span class="chip ${answer === 0 ? 'positive' : ''}">${status}</span>${marked ? '<span class="chip result-bookmark">나중에 보기</span>' : ''} <strong>${index + 1}. ${question.prompt}</strong></span>${icon('chevron_right')}</summary>
         <div>${answerComparison(question, answer ?? null)}<p>${question.explanation}</p>${conceptLink(question.chapter)}</div></details>`;
@@ -690,7 +709,7 @@ function view(page, id) {
   switch (page) {
     case 'concepts': return concepts(chapterById.get(id));
     case 'quiz': return quiz();
-    case 'exam': return exam();
+    case 'exam': return id ? archivedExamResult(id) : exam();
     case 'practical': return practicalPage();
     case 'review': return review();
     case 'session': return activeSession(progress.session);
@@ -762,6 +781,7 @@ function go(route) {
 function onRoute() {
   const route = location.hash.slice(1) || 'home';
   const page = route.split('/')[0];
+  if (route !== currentRoute && (page === 'exam' || page === 'session')) resultFilter = null;
   currentRoute = nav.some(([key]) => key === page) || page === 'session' ? route : 'home';
   menuOpen = false;
   render(true);
