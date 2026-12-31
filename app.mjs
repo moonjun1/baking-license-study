@@ -1,0 +1,531 @@
+import { chapters, practical, official } from './content.mjs';
+import { questions } from './questions.mjs';
+
+const app = document.querySelector('#app');
+const questionById = new Map(questions.map(question => [question.id, question]));
+const chapterById = new Map(chapters.map(chapter => [chapter.id, chapter]));
+const letters = ['A', 'B', 'C', 'D'];
+const nav = [
+  ['home', 'home', '학습 홈'], ['concepts', 'menu_book', '개념 학습'],
+  ['quiz', 'quiz', '문제 풀기'], ['exam', 'timer', 'CBT 모의고사'],
+  ['practical', 'oven_gen', '실기 가이드'], ['review', 'bookmark', '오답 노트'],
+];
+const sessionTitles = { practice: '문제 풀기', exam: 'CBT 모의고사', review: '오답 다시 풀기' };
+const storageKey = 'baking-license-study-v1';
+const mockSize = 60;
+const mockDuration = 60 * 60 * 1000;
+const practiceSize = 10;
+
+function restoreProgress() {
+  try {
+    return JSON.parse(localStorage.getItem(storageKey)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+const progress = {
+  completed: [], answered: {}, wrong: [], practical: [], session: null,
+  ...restoreProgress(),
+};
+let menuOpen = false;
+let currentRoute = '';
+let conceptSearch = '';
+let quizFilter = 'all';
+let reviewFilter = 'all';
+let clockId;
+let storageAvailable = true;
+
+function save() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(progress));
+  } catch {
+    storageAvailable = false;
+  }
+}
+
+function icon(name) {
+  return `<span class="symbol" aria-hidden="true">${name}</span>`;
+}
+
+function action(label, actionId, variant = 'primary', iconName = 'arrow_forward', value = '') {
+  return `<button class="btn ${variant}" data-action="${actionId}" data-value="${value}">${label}${iconName ? icon(iconName) : ''}</button>`;
+}
+
+function link(label, route, variant = 'ghost', iconName = 'arrow_forward') {
+  return `<a class="btn ${variant}" href="#${route}">${label}${iconName ? icon(iconName) : ''}</a>`;
+}
+
+function external(label, href, variant = 'secondary') {
+  return `<a class="btn ${variant}" href="${href.replaceAll('&', '&amp;')}" target="_blank" rel="noopener">${label}${icon('arrow_outward')}</a>`;
+}
+
+function chip(label) {
+  return `<span class="chip">${label}</span>`;
+}
+
+function iconTile(name, color) {
+  return `<span class="tile ${color}">${icon(name)}</span>`;
+}
+
+function intro(title, description) {
+  return `<div class="page-intro"><h1>${title}</h1><p>${description}</p></div>`;
+}
+
+function emptyState(title, description, iconName, button = '') {
+  return `<section class="panel empty">${iconTile(iconName, 'rose')}<h2>${title}</h2><p>${description}</p>${button}</section>`;
+}
+
+function chapterCard(chapter) {
+  const done = progress.completed.includes(chapter.id);
+  return `<a class="chapter-card panel" href="#concepts/${chapter.id}">
+    <div class="card-top">${iconTile(chapter.icon, chapter.color)}${done ? chip('학습 완료') : ''}</div>
+    <h3>${chapter.title}</h3><p>${chapter.description}</p>
+    <div class="card-bottom"><span>개념 ${chapter.lessons.length}개</span>${icon('arrow_forward')}</div>
+  </a>`;
+}
+
+function chapterGrid(query = '') {
+  const normalized = query.toLowerCase().trim();
+  const matches = chapters.filter(chapter => `${chapter.title} ${chapter.description} ${chapter.lessons.flat().join(' ')}`.toLowerCase().includes(normalized));
+  if (!matches.length) return emptyState('일치하는 개념이 없어요', '검색어를 줄이거나 다른 단어를 입력해 보세요.', 'search');
+  return `<div class="chapter-grid">${matches.map(chapterCard).join('')}</div>`;
+}
+
+function statCard(label, value, detail, iconName, color) {
+  return `<div class="stat panel">${iconTile(iconName, color)}<div><div class="stat-label">${label}</div><div class="stat-value">${value}<small>${detail}</small></div></div></div>`;
+}
+
+function home() {
+  const answered = Object.values(progress.answered);
+  const accuracy = answered.length ? Math.round(answered.filter(Boolean).length / answered.length * 100) : 0;
+  return `
+    <div class="top-context"><span>${icon('home')} 학습 홈</span><span class="qualification">${icon('school')} 국가기술자격 · 제빵기능사</span></div>
+    ${intro('제빵기능사 대시보드', '개념을 익히고, 문제를 풀며, 제빵기능사 시험을 준비하세요.')}
+    <section class="hero">
+      <div class="hero-picture" aria-hidden="true"></div>
+      <div class="hero-copy">
+        <span class="hero-tag"><span></span> 제빵기능사 필기 대비</span>
+        <h2>합격을 향한<br>첫 반죽을 시작해요.</h2>
+        <p>출제기준에 맞춘 핵심 개념과 실전 연습문제를<br class="desktop-break"> 한곳에서 공부하세요.</p>
+        <div class="button-row">${link('개념 학습 시작', 'concepts', 'primary')}${link('모의고사 보기', 'exam', 'secondary', '')}</div>
+      </div>
+    </section>
+    <section class="home-section" aria-labelledby="progress-title">
+      <div class="section-head"><div><h2 id="progress-title">나의 학습 현황</h2><p>학습은 이 브라우저에 자동으로 저장돼요.</p></div></div>
+      <div class="stat-grid">
+        ${statCard('완료한 개념 단원', progress.completed.length, ` / ${chapters.length}개`, 'menu_book', 'rose')}
+        ${statCard('풀어본 문제', answered.length, ` / ${questions.length}문항`, 'quiz', 'gold')}
+        ${statCard('최근 답안 정답률', `${accuracy}%`, '', 'task_alt', 'sage')}
+        ${statCard('오답 노트', progress.wrong.length, '문항', 'bookmark', 'rose')}
+      </div>
+    </section>
+    <section class="home-section" aria-labelledby="topics-title">
+      <div class="section-head"><div><h2 id="topics-title">핵심 학습 단원</h2><p>재료 준비부터 위생 관리까지, 필요한 개념을 순서대로 익혀요.</p></div>${link('전체 단원', 'concepts')}</div>
+      <div class="chapter-grid">${chapters.slice(0, 4).map(chapterCard).join('')}</div>
+    </section>
+    ${sources()}
+  `;
+}
+
+function sources() {
+  return `<footer class="sources"><span>Q-Net 공식 자료</span><div>
+    ${external('종목 정보', official.exam, 'ghost')}
+    ${external('출제기준', official.criteria, 'ghost')}
+    ${external('실기 공개문제', official.practical['2027'], 'ghost')}
+  </div></footer>`;
+}
+
+function concepts(chapter) {
+  if (!chapter) {
+    return `${intro('개념 학습', '제빵기능사 출제 범위를 8개 단원으로 나눠 공부하세요.')}
+      <div class="toolbar">
+        <label class="search">${icon('search')}<input type="search" id="concept-search" placeholder="개념이나 용어 검색" aria-label="개념이나 용어 검색"></label>
+        <span class="toolbar-note">${progress.completed.length} / ${chapters.length}개 단원 완료</span>
+      </div>
+      <div id="concept-results">${chapterGrid(conceptSearch)}</div>${sources()}`;
+  }
+  const done = progress.completed.includes(chapter.id);
+  const next = chapters[chapters.indexOf(chapter) + 1];
+  return `
+    ${link('전체 개념', 'concepts', 'back', 'arrow_back')}
+    <header class="panel detail-intro">${iconTile(chapter.icon, chapter.color)}${intro(chapter.title, chapter.description)}${done ? chip('학습 완료') : ''}</header>
+    <div class="lesson-stack">${chapter.lessons.map(([title, explanation]) => `<section class="panel lesson"><h2>${title}</h2><p>${explanation}</p></section>`).join('')}</div>
+    <div class="panel detail-actions">
+      <div class="button-row">${action(done ? '학습 완료 취소' : '학습 완료', 'complete', done ? 'secondary' : 'primary', done ? '' : 'check', chapter.id)}${action('이 단원 문제 풀기', 'start-chapter', 'secondary', 'arrow_forward', chapter.id)}</div>
+      ${next ? link('다음 단원', `concepts/${next.id}`) : link('전체 단원', 'concepts')}
+    </div>${sources()}`;
+}
+
+function chapterSelect(selected, name) {
+  return `<label class="select-label">학습 단원<select id="${name}"><option value="all">전체 단원</option>
+    ${chapters.map(chapter => `<option value="${chapter.id}" ${selected === chapter.id ? 'selected' : ''}>${chapter.title}</option>`).join('')}</select></label>`;
+}
+
+function quiz() {
+  const count = quizFilter === 'all' ? questions.length : questions.filter(question => question.chapter === quizFilter).length;
+  return `${intro('문제 풀기', '2026~2027년 출제기준을 바탕으로 만든 연습문제를 풀어 보세요.')}
+    <div class="mode-grid">
+      <section class="panel mode-card">${iconTile('quiz', 'rose')}<h2>빠른 학습</h2><p>10문항을 풀고 문항마다 정답과 해설을 확인해요.</p>
+        ${chapterSelect(quizFilter, 'quiz-filter')}
+        ${action('10문항 시작', 'start-quick')}
+      </section>
+      <section class="panel mode-card">${iconTile('library_books', 'gold')}<h2>문제은행 전체 풀기</h2><p>선택한 범위의 모든 문제를 풀이해요. 시간 제한은 없어요.</p>
+        <p class="selection-summary">${quizFilter === 'all' ? '전체 단원' : chapterById.get(quizFilter).title} · ${count}문항</p>
+        ${action(`${count}문항 시작`, 'start-all', 'secondary')}
+      </section>
+    </div>
+    <p class="fine-print">수록 문항은 학습용 창작 문제입니다.</p>${sources()}`;
+}
+
+function exam() {
+  return `${intro('CBT 모의고사', '필기시험과 같은 문항 수와 시간으로 실력을 점검하세요.')}
+    <section class="panel exam-start">
+      ${iconTile('timer', 'rose')}<h2>제빵기능사 필기 모의고사</h2>
+      <p>4지선다 연습문항을 풀고 제출 후 점수와 해설을 확인할 수 있어요.</p>
+      <div class="exam-facts"><div><strong>60문항</strong><span>4지선다</span></div><div><strong>60분</strong><span>제한 시간</span></div><div><strong>36문항</strong><span>합격 기준 · 60점</span></div></div>
+      ${action('모의고사 시작', 'start-exam')}
+    </section>${sources()}`;
+}
+
+function practicalPage() {
+  const tasks = practical;
+  const complete = tasks.filter(task => progress.practical.includes(task.name)).length;
+  return `${intro('실기 가이드', '공식 공개과제를 확인하고 연습한 품목을 기록하세요.')}
+    <section class="panel practical-top">
+      <div><h2>Q-Net 실기 공개과제</h2><p>과제별 배합, 제출 수량, 작업 시간은 응시 연도의 공식 문제지에서 확인하세요.</p></div>
+      ${external('2027년 공식 자료', official.practical['2027'])}
+    </section>
+    <div class="section-head practical-head"><div><h2>2027년 공개 과제 ${tasks.length}개</h2><p>2027년부터 빵도넛은 공개 과제에서 제외됩니다.</p></div><span class="toolbar-note" role="status">${complete} / ${tasks.length}개 연습 완료</span></div>
+    <div class="practical-grid">
+      ${tasks.map(task => {
+        const key = task.name;
+        const checked = progress.practical.includes(key);
+        return `<article class="panel practical-card"><div class="card-top">${iconTile(task.icon || 'bakery_dining', 'gold')}${chip(task.type)}</div>
+          <h2>${task.name}</h2><span class="task-duration">${icon('schedule')} ${task.duration}</span><p>${task.tip}</p>
+          <label class="check-label"><input type="checkbox" data-practical="${key}" ${checked ? 'checked' : ''}> 연습 완료</label></article>`;
+      }).join('')}
+    </div>${sources()}`;
+}
+
+function review() {
+  const wrong = progress.wrong.map(id => questionById.get(id)).filter(Boolean);
+  const filtered = wrong.filter(question => reviewFilter === 'all' || question.chapter === reviewFilter);
+  return `${intro('오답 노트', '틀린 문제와 미응답 모의고사 문항을 다시 풀고, 맞히면 목록에서 정리할 수 있어요.')}
+    ${wrong.length ? `<div class="toolbar">${chapterSelect(reviewFilter, 'review-filter')}${filtered.length ? action(`${filtered.length}문항 다시 풀기`, 'start-review') : ''}</div>` : ''}
+    ${!filtered.length ? emptyState(wrong.length ? '이 단원의 오답이 없어요' : '아직 저장된 오답이 없어요', '문제를 풀면 복습할 문항이 여기에 표시돼요.', 'bookmark', link('문제 풀기', 'quiz', 'secondary')) :
+      `<div class="lesson-stack">${filtered.map(question => `<details class="panel wrong"><summary><span>${chip(chapterById.get(question.chapter).title)} <strong>${question.prompt}</strong></span>${icon('chevron_right')}</summary><div><strong>정답 · ${question.choices[0]}</strong><p>${question.explanation}</p>${link('관련 개념', `concepts/${question.chapter}`)}</div></details>`).join('')}</div>`}
+  `;
+}
+
+function shuffle(array) {
+  const copy = [...array];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function start(kind, pool, size = pool.length) {
+  const session = progress.session;
+  if (session && !session.finished) {
+    const proceed = window.confirm('진행 중인 풀이가 있어요. 새 풀이로 바꿀까요?');
+    if (!proceed) return;
+  }
+  const selected = shuffle(pool).slice(0, size);
+  if (!selected.length) return;
+  progress.session = {
+    kind, ids: selected.map(question => question.id),
+    orders: Object.fromEntries(selected.map(question => [question.id, shuffle([0, 1, 2, 3])])),
+    answers: {}, checked: {}, index: 0, finished: false,
+    endsAt: kind === 'exam' ? Date.now() + mockDuration : null,
+  };
+  save();
+  go('session');
+}
+
+function mockPool() {
+  const pools = shuffle(chapters).map(chapter => shuffle(questions.filter(question => question.chapter === chapter.id)));
+  const selected = [];
+  for (let index = 0; selected.length < mockSize; index += 1) {
+    for (const pool of pools) {
+      if (pool[index]) selected.push(pool[index]);
+      if (selected.length === mockSize) break;
+    }
+  }
+  return selected;
+}
+
+function record(id, correct) {
+  progress.answered[id] = correct;
+  progress.wrong = progress.wrong.filter(item => item !== id);
+  if (!correct) progress.wrong.unshift(id);
+}
+
+function finish() {
+  const session = progress.session;
+  if (!session || session.finished) return;
+  if (session.kind === 'exam') {
+    for (const id of session.ids) {
+      if (session.answers[id] === undefined) {
+        if (!progress.wrong.includes(id)) progress.wrong.unshift(id);
+      } else {
+        record(id, session.answers[id] === 0);
+      }
+    }
+  }
+  session.finished = true;
+  save();
+  render(true);
+}
+
+function result(session) {
+  const good = session.ids.filter(id => session.answers[id] === 0).length;
+  const unanswered = session.ids.filter(id => session.answers[id] === undefined).length;
+  const wrong = session.ids.length - good - unanswered;
+  const score = Math.round(good / session.ids.length * 100);
+  const examResult = session.kind === 'exam';
+  return `${intro('풀이 결과', sessionTitles[session.kind])}
+    <section class="panel result">
+      ${iconTile('trophy', good / session.ids.length >= 0.6 ? 'sage' : 'gold')}
+      <h2>${examResult ? (good * 100 >= session.ids.length * 60 ? '합격 기준 달성' : '합격 기준까지 조금 더 연습해요') : '풀이를 마쳤어요'}</h2>
+      <div class="score">${score}<small>점</small></div>
+      <p>정답 ${good}개 · 오답 ${wrong}개${unanswered ? ` · 미응답 ${unanswered}개` : ''}</p>
+      <div class="button-row">${link('오답 노트', 'review', 'primary')}${link('학습 홈', 'home', 'secondary', '')}</div>
+    </section>
+    <div class="section-head session-review"><div><h2>정답 및 해설</h2><p>문항을 펼치면 선택한 답과 해설을 볼 수 있어요.</p></div></div>
+    <div class="lesson-stack">${session.ids.map((id, index) => {
+      const question = questionById.get(id);
+      const answer = session.answers[id];
+      const status = answer === 0 ? '정답' : answer === undefined ? '미응답' : '오답';
+      return `<details class="panel wrong"><summary><span><span class="chip ${answer === 0 ? 'positive' : ''}">${status}</span> <strong>${index + 1}. ${question.prompt}</strong></span>${icon('chevron_right')}</summary>
+        <div><p>선택한 답 · ${question.choices[answer] ?? '미응답'}</p><strong>정답 · ${question.choices[0]}</strong><p>${question.explanation}</p>${link('관련 개념', `concepts/${question.chapter}`)}</div></details>`;
+    }).join('')}</div>`;
+}
+
+function activeSession(session) {
+  if (!session) return emptyState('새 문제풀이를 시작해 보세요', '연습문제 또는 CBT 모의고사를 선택할 수 있어요.', 'quiz', link('문제 풀기', 'quiz', 'primary'));
+  if (session.finished) return result(session);
+  const isExam = session.kind === 'exam';
+  const id = session.ids[session.index];
+  const question = questionById.get(id);
+  const picked = session.answers[id];
+  const checked = Boolean(session.checked[id]);
+  const total = session.ids.length;
+  const done = Object.keys(isExam ? session.answers : session.checked).length;
+  const atEnd = session.index === total - 1;
+  return `
+    ${intro(sessionTitles[session.kind], isExam ? '제출 전까지 답을 자유롭게 바꿀 수 있어요.' : '답을 선택한 뒤 정답과 해설을 확인하세요.')}
+    <div class="session-grid ${isExam ? 'exam-session' : ''}">
+      <div>
+        <div class="session-status"><strong>문항 ${session.index + 1} / ${total}</strong>${isExam ? `<span class="clock">${icon('schedule')} <span id="countdown"></span></span>` : `<span>${done}문항 완료</span>`}</div>
+        <progress value="${done}" max="${total}" aria-label="풀이 진행률"></progress>
+        <section class="panel question">
+          ${chip(chapterById.get(question.chapter).title)}<h2 tabindex="-1" id="question-title">${question.prompt}</h2>
+          <div class="options">${session.orders[id].map((choice, index) => {
+            const style = checked ? (choice === 0 ? 'correct' : picked === choice ? 'incorrect' : '') : '';
+            return `<button class="option ${style}" data-action="option" data-value="${choice}" aria-pressed="${picked === choice}" ${checked ? 'disabled' : ''}>
+              <span class="letter">${letters[index]}</span><span>${question.choices[choice]}</span>${style ? `<span class="option-status">${choice === 0 ? '정답' : '선택한 답'}</span>` : ''}</button>`;
+          }).join('')}</div>
+          ${checked ? `<div class="explanation ${picked === 0 ? 'correct-explanation' : ''}" role="status"><strong>${picked === 0 ? '정답이에요' : '정답을 확인해 보세요'}</strong><p>${question.explanation}</p>${link('관련 개념', `concepts/${question.chapter}`)}</div>` : ''}
+          <div class="question-actions">
+            ${session.index > 0 ? action('이전 문항', 'previous-question', 'secondary', 'chevron_left') : '<span></span>'}
+            ${isExam ? (atEnd ? action('제출하기', 'submit-exam') : action('다음 문항', 'next-question')) :
+              checked ? action(atEnd ? '결과 보기' : '다음 문항', atEnd ? 'finish' : 'next-question') :
+              `<button class="btn primary" data-action="check-answer" ${picked === undefined ? 'disabled' : ''}>정답 확인 ${icon('check')}</button>`}
+          </div>
+        </section>
+      </div>
+      ${isExam ? `<aside class="panel answer-map"><div><h2>답안 목록</h2><p>${done} / ${total}문항 응답</p></div><div class="map-grid">
+        ${session.ids.map((questionId, index) => `<button class="${session.index === index ? 'current' : ''} ${session.answers[questionId] !== undefined ? 'filled' : ''}" data-action="jump-question" data-value="${index}" aria-label="${index + 1}번 ${session.answers[questionId] !== undefined ? '응답' : '미응답'}" ${session.index === index ? 'aria-current="true"' : ''}>${index + 1}</button>`).join('')}
+        </div>${action('시험 제출', 'submit-exam', 'secondary', 'check')}</aside>` : ''}
+    </div>`;
+}
+
+function view(page, id) {
+  switch (page) {
+    case 'concepts': return concepts(chapterById.get(id));
+    case 'quiz': return quiz();
+    case 'exam': return exam();
+    case 'practical': return practicalPage();
+    case 'review': return review();
+    case 'session': return activeSession(progress.session);
+    default: return home();
+  }
+}
+
+function sessionSection() {
+  return { practice: 'quiz', exam: 'exam', review: 'review' }[progress.session?.kind] ?? 'quiz';
+}
+
+function updateClock() {
+  const timer = document.querySelector('#countdown');
+  const session = progress.session;
+  if (!session || session.finished || !session.endsAt) return;
+  const seconds = Math.max(0, Math.ceil((session.endsAt - Date.now()) / 1000));
+  if (timer) timer.textContent = [Math.floor(seconds / 60), seconds % 60].map(number => String(number).padStart(2, '0')).join(':');
+  if (!seconds) finish();
+}
+
+function render(moveFocus = false) {
+  clearInterval(clockId);
+  const [page = 'home', id] = currentRoute.split('/');
+  const section = page === 'session' ? sessionSection() : page;
+  const session = progress.session;
+  const progressPercent = Math.round(progress.completed.length / chapters.length * 100);
+  app.innerHTML = `
+    <div class="mobile-header"><a href="#home" class="mobile-brand">${iconTile('bakery_dining', 'brand-tile')}빵굽는 노트</a>
+      <button class="menu-toggle" data-action="menu" aria-expanded="${menuOpen}" aria-controls="sidebar" aria-label="${menuOpen ? '메뉴 닫기' : '메뉴 열기'}">${icon(menuOpen ? 'close' : 'menu')}</button></div>
+    ${menuOpen ? '<button class="menu-shade" data-action="menu" aria-label="메뉴 닫기"></button>' : ''}
+    <aside id="sidebar" class="sidebar ${menuOpen ? 'open' : ''}">
+      <a class="brand" href="#home">${iconTile('bakery_dining', 'brand-tile')}<span><strong>빵굽는 노트</strong><small>제빵기능사 공부 기록</small></span></a>
+      <nav class="navigation" aria-label="학습 메뉴">
+        ${nav.map(([route, symbol, label]) => `<a href="#${route}" class="${section === route ? 'active' : ''}" ${section === route ? 'aria-current="page"' : ''}>${icon(symbol)}<span>${label}</span>${section === route ? '<i></i>' : ''}</a>`).join('')}
+      </nav>
+      ${session && !session.finished ? link('진행 중인 풀이', 'session', 'secondary', 'history') : ''}
+      <div class="sidebar-progress"><strong>개념 학습률</strong><span>${progressPercent}%</span><progress max="${chapters.length}" value="${progress.completed.length}" aria-label="개념 학습률"></progress></div>
+    </aside>
+    <main id="main" class="content" tabindex="-1">
+      ${view(page, id)}
+      ${!storageAvailable ? '<p class="fine-print" role="status">이 브라우저에서는 학습 기록을 저장할 수 없어 페이지를 닫으면 기록이 사라질 수 있어요.</p>' : ''}
+    </main>`;
+  document.title = `${nav.find(([route]) => route === section)?.[2] ?? '학습 홈'} · 빵굽는 노트`;
+  const search = document.querySelector('#concept-search');
+  if (search) search.value = conceptSearch;
+  if (session && !session.finished && session.endsAt) {
+    clockId = setInterval(updateClock, 1000);
+    updateClock();
+  }
+  if (moveFocus) {
+    window.scrollTo(0, 0);
+    (document.querySelector('#question-title') ?? document.querySelector('#main')).focus({ preventScroll: true });
+  }
+}
+
+function go(route) {
+  if (location.hash === `#${route}`) render(true);
+  else location.hash = route;
+}
+
+function onRoute() {
+  const route = location.hash.slice(1) || 'home';
+  const page = route.split('/')[0];
+  currentRoute = nav.some(([key]) => key === page) || page === 'session' ? route : 'home';
+  menuOpen = false;
+  render(true);
+}
+
+function toggleMenu() {
+  menuOpen = !menuOpen;
+  render();
+  document.querySelector('.menu-toggle')?.focus();
+}
+
+function restoreControl(selector) {
+  document.querySelector(selector)?.focus({ preventScroll: true });
+}
+
+document.addEventListener('click', event => {
+  if (event.target.closest('.skip')) {
+    event.preventDefault();
+    document.querySelector('#main').focus();
+    return;
+  }
+  const menuLink = event.target.closest('.sidebar a, .mobile-brand');
+  if (menuOpen && menuLink && menuLink.hash === location.hash) {
+    toggleMenu();
+    return;
+  }
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const { action: type, value } = button.dataset;
+  const session = progress.session;
+  const id = session?.ids[session.index];
+  if (currentRoute === 'session' && session?.endsAt && !session.finished && Date.now() >= session.endsAt) {
+    finish();
+    return;
+  }
+  switch (type) {
+    case 'menu': toggleMenu(); break;
+    case 'complete':
+      progress.completed = progress.completed.includes(value)
+        ? progress.completed.filter(chapterId => chapterId !== value)
+        : [...progress.completed, value];
+      save();
+      render();
+      restoreControl('[data-action="complete"]');
+      break;
+    case 'start-chapter': start('practice', questions.filter(question => question.chapter === value)); break;
+    case 'start-quick':
+    case 'start-all':
+      start('practice', questions.filter(question => quizFilter === 'all' || question.chapter === quizFilter),
+        type === 'start-quick' ? practiceSize : undefined);
+      break;
+    case 'start-exam': start('exam', mockPool()); break;
+    case 'start-review':
+      start('review', progress.wrong.map(item => questionById.get(item))
+        .filter(question => question && (reviewFilter === 'all' || reviewFilter === question.chapter)));
+      break;
+    case 'option':
+      if (session.checked[id]) break;
+      session.answers[id] = Number(value);
+      save();
+      render();
+      restoreControl(`[data-action="option"][data-value="${value}"]`);
+      break;
+    case 'check-answer':
+      if (session.answers[id] === undefined || session.checked[id]) break;
+      session.checked[id] = true;
+      record(id, session.answers[id] === 0);
+      save();
+      render();
+      document.querySelector('.explanation')?.scrollIntoView({ block: 'nearest' });
+      restoreControl('[data-action="next-question"], [data-action="finish"]');
+      break;
+    case 'previous-question':
+    case 'next-question':
+    case 'jump-question':
+      session.index = type === 'jump-question' ? Number(value) : session.index + (type === 'next-question' ? 1 : -1);
+      save();
+      render(true);
+      break;
+    case 'submit-exam': {
+      const missing = session.ids.length - Object.keys(session.answers).length;
+      if (window.confirm(missing ? `아직 답하지 않은 ${missing}문항이 있어요. 시험을 제출할까요?` : '모의고사를 제출할까요?')) finish();
+      break;
+    }
+    case 'finish': finish(); break;
+  }
+});
+
+document.addEventListener('input', event => {
+  if (event.target.id === 'concept-search') {
+    conceptSearch = event.target.value;
+    document.querySelector('#concept-results').innerHTML = chapterGrid(conceptSearch);
+  }
+});
+
+document.addEventListener('change', event => {
+  const control = event.target;
+  const key = control.dataset.practical;
+  if (key) {
+    progress.practical = control.checked ? [...progress.practical, key] : progress.practical.filter(item => item !== key);
+    save();
+    const tasks = practical;
+    document.querySelector('.toolbar-note').textContent =
+      `${tasks.filter(task => progress.practical.includes(task.name)).length} / ${tasks.length}개 연습 완료`;
+    return;
+  }
+  if (control.id === 'quiz-filter') quizFilter = control.value;
+  else if (control.id === 'review-filter') reviewFilter = control.value;
+  else return;
+  render();
+  document.getElementById(control.id)?.focus();
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && menuOpen) toggleMenu();
+});
+window.addEventListener('hashchange', onRoute);
+onRoute();
