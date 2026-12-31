@@ -66,6 +66,10 @@ function link(label, route, variant = 'ghost', iconName = 'arrow_forward') {
   return `<a class="btn ${variant}" href="#${route}">${label}${iconName ? icon(iconName) : ''}</a>`;
 }
 
+function conceptLink(chapter, label = '관련 개념') {
+  return `<a class="btn ghost" href="#concepts/${chapter}" data-concept="${chapter}" aria-haspopup="dialog">${label}${icon('arrow_forward')}</a>`;
+}
+
 function external(label, href, variant = 'secondary') {
   return `<a class="btn ${variant}" href="${href.replaceAll('&', '&amp;')}" target="_blank" rel="noopener">${label}${icon('arrow_outward')}</a>`;
 }
@@ -160,13 +164,27 @@ function concepts(chapter) {
   return `
     ${link('전체 개념', 'concepts', 'back', 'arrow_back')}
     <header class="panel detail-intro">${iconTile(chapter.icon, chapter.color)}${intro(chapter.title, chapter.description)}${done ? chip('학습 완료') : ''}</header>
-    <div class="lesson-stack">${chapter.lessons.map(([title, explanation, example]) => `<section class="panel lesson"><h2>${title}</h2><p>${explanation}</p>
-      ${example ? `<details class="lesson-example"><summary>${example[0]}</summary><ol>${example.slice(1).map(step => `<li>${step}</li>`).join('')}</ol></details>` : ''}
-    </section>`).join('')}</div>
+    ${chapterLessons(chapter)}
     <div class="panel detail-actions">
       <div class="button-row">${action(done ? '학습 완료 취소' : '학습 완료', 'complete', done ? 'secondary' : 'primary', done ? '' : 'check', chapter.id)}${action('이 단원 문제 풀기', 'start-chapter', 'secondary', 'arrow_forward', chapter.id)}</div>
       ${next ? link('다음 단원', `concepts/${next.id}`) : link('전체 단원', 'concepts')}
     </div>${sources()}`;
+}
+
+function chapterLessons(chapter, headingTag = 'h2') {
+  return `<div class="lesson-stack">${chapter.lessons.map(([title, explanation, example]) => `<section class="panel lesson"><${headingTag}>${title}</${headingTag}><p>${explanation}</p>
+    ${example ? `<details class="lesson-example"><summary>${example[0]}</summary><ol>${example.slice(1).map(step => `<li>${step}</li>`).join('')}</ol></details>` : ''}
+  </section>`).join('')}</div>`;
+}
+
+function showConcept(linkElement, chapter) {
+  const dialog = document.querySelector('#concept-preview');
+  dialog.innerHTML = `<header class="concept-preview-head"><h2 id="concept-preview-title">${chapter.title}</h2>
+    <form method="dialog"><button class="btn secondary" autofocus>닫기${icon('close')}</button></form></header>
+    <div class="concept-preview-body" tabindex="0" role="region" aria-label="단원 내용">${chapterLessons(chapter, 'h3')}</div>
+    <footer class="concept-preview-foot">${link('단원 전체 보기', `concepts/${chapter.id}`)}</footer>`;
+  linkElement.focus({ preventScroll: true });
+  dialog.showModal();
 }
 
 function chapterSelect(selected, name) {
@@ -333,7 +351,7 @@ function reviewResults(matches) {
       ${action(`${matches.length}문항 다시 풀기`, 'start-review')}
       ${matches.length > practiceSize ? action(`${practiceSize}문항 빠른 복습`, 'start-review-quick', 'secondary', '') : ''}
     </div>
-    <div class="lesson-stack">${matches.map(question => `<details class="panel wrong"><summary><span>${chip(chapterById.get(question.chapter).title)} <strong>${question.prompt}</strong></span>${icon('chevron_right')}</summary><div><strong>정답 · ${question.choices[0]}</strong><p>${question.explanation}</p>${link('관련 개념', `concepts/${question.chapter}`)}</div></details>`).join('')}</div>`;
+    <div class="lesson-stack">${matches.map(question => `<details class="panel wrong"><summary><span>${chip(chapterById.get(question.chapter).title)} <strong>${question.prompt}</strong></span>${icon('chevron_right')}</summary><div><strong>정답 · ${question.choices[0]}</strong><p>${question.explanation}</p>${conceptLink(question.chapter)}</div></details>`).join('')}</div>`;
 }
 
 function review() {
@@ -423,7 +441,9 @@ function finish() {
   }
   session.finished = true;
   save();
-  render(true);
+  const preview = document.querySelector('#concept-preview');
+  if (preview?.open) preview.addEventListener('close', () => render(true), { once: true });
+  else render(true);
 }
 
 function chapterResults(results) {
@@ -441,7 +461,7 @@ function chapterResults(results) {
         <p>오답 ${wrong}문항 · 미응답 ${unanswered}문항</p>
         <div class="button-row">
           ${needsReview ? `<button class="btn secondary" data-action="filter-result" data-value="${chapterId}" aria-label="${chapter.title} 복습할 ${needsReview}문항 보기">복습할 ${needsReview}문항</button>` : ''}
-          ${link('개념 보기', `concepts/${chapterId}`)}
+          ${conceptLink(chapterId, '개념 보기')}
         </div>
       </article>`;
     }).join('')}</div>
@@ -485,7 +505,7 @@ function result(session) {
     <div class="lesson-stack result-explanations">${explanations.map(({ question, answer, index }) => {
       const status = answer === 0 ? '정답' : answer === undefined ? '미응답' : '오답';
       return `<details class="panel wrong"><summary><span><span class="chip ${answer === 0 ? 'positive' : ''}">${status}</span> <strong>${index + 1}. ${question.prompt}</strong></span>${icon('chevron_right')}</summary>
-        <div><p>선택한 답 · ${question.choices[answer] ?? '미응답'}</p><strong>정답 · ${question.choices[0]}</strong><p>${question.explanation}</p>${link('관련 개념', `concepts/${question.chapter}`)}</div></details>`;
+        <div><p>선택한 답 · ${question.choices[answer] ?? '미응답'}</p><strong>정답 · ${question.choices[0]}</strong><p>${question.explanation}</p>${conceptLink(question.chapter)}</div></details>`;
     }).join('')}</div>`;
 }
 
@@ -518,7 +538,7 @@ function activeSession(session) {
             return `<button class="option ${style}" data-action="option" data-value="${choice}" aria-pressed="${picked === choice}" ${checked ? 'disabled' : ''}>
               <span class="letter">${letters[index]}</span><span>${question.choices[choice]}</span>${style ? `<span class="option-status">${choice === 0 ? '정답' : '선택한 답'}</span>` : ''}</button>`;
           }).join('')}</div>
-          ${checked ? `<div class="explanation ${picked === 0 ? 'correct-explanation' : ''}" role="status"><strong>${picked === 0 ? '정답이에요' : '정답을 확인해 보세요'}</strong><p>${question.explanation}</p>${link('관련 개념', `concepts/${question.chapter}`)}</div>` : ''}
+          ${checked ? `<div class="explanation ${picked === 0 ? 'correct-explanation' : ''}" role="status"><strong>${picked === 0 ? '정답이에요' : '정답을 확인해 보세요'}</strong><p>${question.explanation}</p>${conceptLink(question.chapter)}</div>` : ''}
           <div class="question-actions">
             ${session.index > 0 ? action('이전 문항', 'previous-question', 'secondary', 'chevron_left') : '<span></span>'}
             ${isExam ? (atEnd ? action('제출하기', 'submit-exam') : action('다음 문항', 'next-question')) :
@@ -583,7 +603,8 @@ function render(moveFocus = false) {
     <main id="main" class="content" tabindex="-1">
       ${view(page, id)}
       ${!storageAvailable ? '<p class="fine-print" role="status">이 브라우저에서는 학습 기록을 저장할 수 없어 페이지를 닫으면 기록이 사라질 수 있어요.</p>' : ''}
-    </main>`;
+    </main>
+    <dialog id="concept-preview" aria-labelledby="concept-preview-title"></dialog>`;
   document.title = `${nav.find(([route]) => route === section)?.[2] ?? '학습 홈'} · 빵굽는 노트`;
   const search = document.querySelector('#concept-search');
   if (search) search.value = conceptSearch;
@@ -634,6 +655,15 @@ document.addEventListener('click', event => {
   if (menuOpen && menuLink && menuLink.hash === location.hash) {
     toggleMenu();
     return;
+  }
+  const related = event.target.closest('a[data-concept]');
+  if (related && event.button === 0 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+    const chapter = chapterById.get(related.dataset.concept);
+    if (chapter && typeof document.querySelector('#concept-preview').showModal === 'function') {
+      event.preventDefault();
+      showConcept(related, chapter);
+      return;
+    }
   }
   const button = event.target.closest('button[data-action]');
   if (!button) return;
@@ -767,7 +797,7 @@ document.addEventListener('change', event => {
 });
 
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && menuOpen) toggleMenu();
+  if (event.key === 'Escape' && menuOpen && !document.querySelector('#concept-preview').open) toggleMenu();
 });
 window.addEventListener('hashchange', onRoute);
 onRoute();
