@@ -48,6 +48,7 @@ let menuOpen = false;
 let currentRoute = '';
 let conceptSearch = '';
 let quizFilter = 'all';
+let quizUnansweredOnly = false;
 let practicalSearch = '';
 let practicalFilter = 'all';
 let reviewFilter = 'all';
@@ -145,12 +146,16 @@ function studyTotals() {
 
 function chapterProgressCard(chapter, { total, answered, review }) {
   const done = progress.completed.includes(chapter.id);
+  const remaining = total - answered;
   return `<article class="chapter-progress-card panel">
     <div class="card-top">${iconTile(chapter.icon, chapter.color)}${done ? chip('학습 완료') : ''}</div>
     <h3><a href="#concepts/${chapter.id}">${chapter.title}${icon('arrow_forward')}</a></h3>
     <p>풀이 ${answered} / ${total}문항</p>
     <progress value="${answered}" max="${total}" aria-label="${chapter.title} 문제 풀이 진행률"></progress>
-    ${review ? `<button class="btn secondary" data-action="review-chapter" data-value="${chapter.id}" aria-label="${chapter.title} 복습 ${review}문항 보기">복습 ${review}문항</button>` : '<p>복습 0문항</p>'}
+    <div class="button-row chapter-progress-actions">
+      ${remaining ? `<button class="btn ghost" data-action="unanswered-chapter" data-value="${chapter.id}" aria-label="${chapter.title} 남은 ${remaining}문항 연습">남은 문제</button>` : ''}
+      ${review ? `<button class="btn secondary" data-action="review-chapter" data-value="${chapter.id}" aria-label="${chapter.title} 복습 ${review}문항 보기">복습 ${review}문항</button>` : '<p>복습 0문항</p>'}
+    </div>
   </article>`;
 }
 
@@ -236,26 +241,39 @@ function chapterSelect(selected, name) {
     ${chapters.map(chapter => `<option value="${chapter.id}" ${selected === chapter.id ? 'selected' : ''}>${chapter.title}</option>`).join('')}</select></label>`;
 }
 
+function quizCandidates() {
+  return questions.filter(question => (quizFilter === 'all' || question.chapter === quizFilter)
+    && (!quizUnansweredOnly || typeof progress.answered[question.id] !== 'boolean'));
+}
+
 function quiz() {
-  const pool = questions.filter(question => quizFilter === 'all' || question.chapter === quizFilter);
+  const pool = quizCandidates();
   const count = pool.length;
   const applied = pool.filter(question => question.applied).length;
   const label = quizFilter === 'all' ? '전체 단원' : chapterById.get(quizFilter).title;
-  return `${intro('문제 풀기', '2026~2027년 출제기준을 바탕으로 만든 연습문제를 풀어 보세요.')}
-    <div class="toolbar">${chapterSelect(quizFilter, 'quiz-filter')}</div>
+  const header = `${intro('문제 풀기', '2026~2027년 출제기준을 바탕으로 만든 연습문제를 풀어 보세요.')}
+    <div class="toolbar">${chapterSelect(quizFilter, 'quiz-filter')}
+      <label class="select-label">풀이 상태<select id="quiz-status">
+        <option value="all">전체 문제</option><option value="unanswered" ${quizUnansweredOnly ? 'selected' : ''}>아직 안 푼 문제만</option>
+      </select></label>
+    </div>`;
+  if (!count) {
+    return header + emptyState('선택한 범위의 문제를 모두 풀었어요', '같은 단원의 전체 문제를 다시 풀 수 있어요.', 'task_alt', action('전체 문제 보기', 'show-all-quiz')) + sources();
+  }
+  return `${header}
     <div class="mode-grid">
-      <section class="panel mode-card">${iconTile('quiz', 'rose')}<h2>빠른 학습</h2><p>10문항을 풀고 문항마다 정답과 해설을 확인해요.</p>
+      ${count > practiceSize ? `<section class="panel mode-card">${iconTile('quiz', 'rose')}<h2>빠른 학습</h2><p>10문항을 풀고 문항마다 정답과 해설을 확인해요.</p>
         <p class="selection-summary">${label} · ${practiceSize}문항</p>
         ${action('10문항 시작', 'start-quick')}
-      </section>
-      <section class="panel mode-card">${iconTile('library_books', 'gold')}<h2>문제은행 전체 풀기</h2><p>선택한 범위의 모든 문제를 풀이해요. 시간 제한은 없어요.</p>
+      </section>` : ''}
+      <section class="panel mode-card">${iconTile('library_books', 'gold')}<h2>${quizUnansweredOnly ? '남은 문제 풀기' : '문제은행 전체 풀기'}</h2><p>선택한 범위의 모든 문제를 풀이해요. 시간 제한은 없어요.</p>
         <p class="selection-summary">${label} · ${count}문항</p>
-        ${action(`${count}문항 시작`, 'start-all', 'secondary')}
+        ${action(quizUnansweredOnly ? `남은 ${count}문항 시작` : `${count}문항 시작`, 'start-all', count <= practiceSize ? 'primary' : 'secondary')}
       </section>
-      <section class="panel mode-card">${iconTile('calculate', 'sage')}<h2>응용 문제</h2><p>배합 계산과 작업 상황을 바탕으로 판단하는 문제를 풀어요.</p>
+      ${applied && applied < count ? `<section class="panel mode-card">${iconTile('calculate', 'sage')}<h2>응용 문제</h2><p>배합 계산과 작업 상황을 바탕으로 판단하는 문제를 풀어요.</p>
         <p class="selection-summary">${label} · ${applied}문항</p>
         ${action(`응용 ${applied}문항 시작`, 'start-applied', 'secondary')}
-      </section>
+      </section>` : ''}
     </div>
     <p class="fine-print">수록 문항은 학습용 창작 문제입니다.</p>${sources()}`;
 }
@@ -807,11 +825,21 @@ document.addEventListener('click', event => {
     case 'start-quick':
     case 'start-all':
     case 'start-applied': {
-      const pool = questions.filter(question => (quizFilter === 'all' || question.chapter === quizFilter)
-        && (type !== 'start-applied' || question.applied));
+      const available = quizCandidates();
+      const pool = type === 'start-applied' ? available.filter(question => question.applied) : available;
       start('practice', pool, type === 'start-quick' ? practiceSize : undefined);
       break;
     }
+    case 'unanswered-chapter':
+      quizFilter = value;
+      quizUnansweredOnly = true;
+      go('quiz');
+      break;
+    case 'show-all-quiz':
+      quizUnansweredOnly = false;
+      render();
+      restoreControl('#quiz-status');
+      break;
     case 'start-exam': start('exam', mockPool()); break;
     case 'review-chapter':
       reviewFilter = value;
@@ -914,6 +942,7 @@ document.addEventListener('change', event => {
     return;
   }
   if (control.id === 'quiz-filter') quizFilter = control.value;
+  else if (control.id === 'quiz-status') quizUnansweredOnly = control.value === 'unanswered';
   else if (control.id === 'review-filter') reviewFilter = control.value;
   else return;
   render();

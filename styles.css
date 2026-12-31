@@ -186,6 +186,7 @@ main:focus, #question-title:focus { outline: none; }
 .chapter-progress-card h3 a:hover { color: var(--accent); }
 .chapter-progress-card h3 .symbol { color: var(--accent); font-size: 16px; }
 .chapter-progress-card p { font-size: 12px; }
+.chapter-progress-actions { gap: 5px; align-items: center; }
 .chapter-progress-card .btn { align-self: flex-start; min-height: 35px; margin: 0; }
 .card-bottom { margin-top: auto; color: var(--accent); font-size: 12px; font-weight: 700; }
 .card-bottom .symbol { font-size: 17px; }
