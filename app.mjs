@@ -1,9 +1,11 @@
 import { chapters, practical, official } from './content.mjs';
 import { questions } from './questions.mjs';
+import { textbook } from './textbook.mjs';
 
 const app = document.querySelector('#app');
 const questionById = new Map(questions.map(question => [question.id, question]));
 const chapterById = new Map(chapters.map(chapter => [chapter.id, chapter]));
+const textbookSectionCount = Object.values(textbook).reduce((total, chapter) => total + chapter.sections.length, 0);
 const letters = ['A', 'B', 'C', 'D'];
 const nav = [
   ['home', 'home', '학습 홈'], ['concepts', 'menu_book', '개념 학습'],
@@ -116,15 +118,33 @@ function chapterCard(chapter) {
   return `<a class="chapter-card panel" href="#concepts/${chapter.id}">
     <div class="card-top">${iconTile(chapter.icon, chapter.color)}${done ? chip('학습 완료') : ''}</div>
     <h3>${chapter.title}</h3><p>${chapter.description}</p>
-    <div class="card-bottom"><span>개념 ${chapter.lessons.length}개</span>${icon('arrow_forward')}</div>
+    <div class="card-bottom"><span>핵심 요약 ${chapter.lessons.length}개 · 교재 ${textbook[chapter.id].sections.length}절</span>${icon('arrow_forward')}</div>
   </a>`;
 }
 
 function chapterGrid(query = '') {
-  const normalized = query.toLowerCase().trim();
-  const matches = chapters.filter(chapter => `${chapter.title} ${chapter.description} ${chapter.lessons.flat(2).join(' ')}`.toLowerCase().includes(normalized));
-  if (!matches.length) return emptyState('일치하는 개념이 없어요', '검색어를 줄이거나 다른 단어를 입력해 보세요.', 'search');
-  return `<div class="chapter-grid">${matches.map(chapterCard).join('')}</div>`;
+  const terms = query.normalize('NFKC').toLowerCase().match(/\S+/g);
+  if (!terms) return { count: '', html: `<div class="chapter-grid">${chapters.map(chapterCard).join('')}</div>` };
+  function matches(text) {
+    const normalized = text.normalize('NFKC').toLowerCase();
+    return terms.every(term => normalized.includes(term));
+  }
+  let chapterCount = 0;
+  let sectionCount = 0;
+  const results = chapters.map(chapter => {
+    const sections = textbook[chapter.id].sections.filter(([, title, body]) => matches([title, ...body].join(' ')));
+    if (!sections.length && !matches([chapter.title, chapter.description, ...chapter.lessons.flat(2)].join(' '))) return '';
+    chapterCount += 1;
+    sectionCount += sections.length;
+    return `<div class="chapter-search-group">${chapterCard(chapter)}
+      ${sections.length ? `<ul aria-label="${chapter.title}에서 찾은 교재 절">${sections.map(([id, title]) => `<li><a href="#concepts/${chapter.id}/${id}">${title}</a></li>`).join('')}</ul>` : ''}
+    </div>`;
+  }).join('');
+  return {
+    count: `검색 결과 ${chapterCount}개 단원${sectionCount ? ` · 교재 ${sectionCount}절` : ''}`,
+    html: results ? `<div class="chapter-grid">${results}</div>`
+      : emptyState('일치하는 개념이 없어요', '검색어를 줄이거나 다른 단어를 입력해 보세요.', 'search'),
+  };
 }
 
 function statCard(label, value, detail, iconName, color) {
@@ -209,25 +229,56 @@ function sources() {
   </div></footer>`;
 }
 
-function concepts(chapter) {
+function concepts(chapter, topic) {
   if (!chapter) {
-    return `${intro('개념 학습', '제빵기능사 출제 범위를 8개 단원으로 나눠 공부하세요.')}
+    const results = chapterGrid(conceptSearch);
+    return `${intro('개념 학습', `8개 단원, 교재 ${textbookSectionCount}절에서 재료 원리부터 공정 진단과 생산 계산까지 공부하세요.`)}
       <div class="toolbar">
         <label class="search">${icon('search')}<input type="search" id="concept-search" placeholder="개념이나 용어 검색" aria-label="개념이나 용어 검색"></label>
         <span class="toolbar-note">${progress.completed.length} / ${chapters.length}개 단원 완료</span>
       </div>
-      <div id="concept-results">${chapterGrid(conceptSearch)}</div>${sources()}`;
+      <p id="concept-count" class="toolbar-note filter-count" role="status">${results.count}</p>
+      <div id="concept-results">${results.html}</div>${sources()}`;
   }
   const done = progress.completed.includes(chapter.id);
   const next = chapters[chapters.indexOf(chapter) + 1];
   return `
     ${link('전체 개념', 'concepts', 'back', 'arrow_back')}
     <header class="panel detail-intro">${iconTile(chapter.icon, chapter.color)}${intro(chapter.title, chapter.description)}${done ? chip('학습 완료') : ''}</header>
-    ${chapterLessons(chapter)}
+    ${chapterTextbook(chapter, topic)}
     <div class="panel detail-actions">
       <div class="button-row">${action(done ? '학습 완료 취소' : '학습 완료', 'complete', done ? 'secondary' : 'primary', done ? '' : 'check', chapter.id)}${action('이 단원 문제 풀기', 'start-chapter', 'secondary', 'arrow_forward', chapter.id)}</div>
       ${next ? link('다음 단원', `concepts/${next.id}`) : link('전체 단원', 'concepts')}
     </div>${sources()}`;
+}
+
+function chapterTextbook(chapter, topic) {
+  const { sections, check, sources } = textbook[chapter.id];
+  const topics = [['summary', '핵심 요약'], ...sections.map(([id, title]) => [id, title]), ['check', '단원 확인'], ['sources', '참고 자료']];
+  return `<nav class="panel textbook-contents" aria-labelledby="textbook-contents-heading">
+      <h2 id="textbook-contents-heading">차례</h2>
+      <ul>${topics.map(([id, title]) => `<li><a href="#concepts/${chapter.id}/${id}"${topic === id ? ' aria-current="location"' : ''}>${title}</a></li>`).join('')}</ul>
+    </nav>
+    <section class="textbook-summary" aria-labelledby="textbook-summary">
+      <h2 id="textbook-summary" tabindex="-1">핵심 요약</h2>
+      ${chapterLessons(chapter, 'h3')}
+    </section>
+    <div class="textbook-body">
+      ${sections.map(([id, title, body]) => `<section class="panel textbook-section" aria-labelledby="textbook-${id}">
+        <h2 id="textbook-${id}" tabindex="-1">${title}</h2>
+        ${body.map(paragraph => `<p>${paragraph}</p>`).join('')}
+      </section>`).join('')}
+    </div>
+    <section class="panel textbook-section" aria-labelledby="textbook-check">
+      <h2 id="textbook-check" tabindex="-1">단원 확인</h2>
+      <div class="textbook-check">${check.map(([prompt, answer]) => `<details><summary>${prompt}</summary><p>${answer}</p></details>`).join('')}</div>
+    </section>
+    <section class="panel textbook-section" aria-labelledby="textbook-sources">
+      <h2 id="textbook-sources" tabindex="-1">참고 자료</h2>
+      <ul class="textbook-sources"><li>${external('Q-Net · 제빵기능사 출제기준', official.criteria, 'ghost')}</li>
+        ${sources.map(([title, href]) => `<li>${external(title, href, 'ghost')}</li>`).join('')}
+      </ul>
+    </section>`;
 }
 
 function chapterLessons(chapter, headingTag = 'h2') {
@@ -766,9 +817,9 @@ function activeSession(session) {
     </div>`;
 }
 
-function view(page, id) {
+function view(page, id, topic) {
   switch (page) {
-    case 'concepts': return concepts(chapterById.get(id));
+    case 'concepts': return concepts(chapterById.get(id), topic);
     case 'quiz': return quiz();
     case 'exam': return id ? archivedExamResult(id) : exam();
     case 'practical': return practicalPage();
@@ -793,7 +844,7 @@ function updateClock() {
 
 function render(moveFocus = false) {
   clearInterval(clockId);
-  const [page = 'home', id] = currentRoute.split('/');
+  const [page = 'home', id, topic] = currentRoute.split('/');
   const section = page === 'session' ? sessionSection() : page;
   const session = progress.session;
   const progressPercent = Math.round(progress.completed.length / chapters.length * 100);
@@ -810,7 +861,7 @@ function render(moveFocus = false) {
       <div class="sidebar-progress"><strong>개념 학습률</strong><span>${progressPercent}%</span><progress max="${chapters.length}" value="${progress.completed.length}" aria-label="개념 학습률"></progress></div>
     </aside>
     <main id="main" class="content" tabindex="-1">
-      ${view(page, id)}
+      ${view(page, id, topic)}
       ${!storageAvailable ? '<p class="fine-print" role="status">이 브라우저에서는 학습 기록을 저장할 수 없어 페이지를 닫으면 기록이 사라질 수 있어요.</p>' : ''}
     </main>
     <dialog id="concept-preview" aria-labelledby="concept-preview-title"></dialog>`;
@@ -829,8 +880,14 @@ function render(moveFocus = false) {
   if (moveFocus && menuOpen) {
     focusMenuLink();
   } else if (moveFocus) {
-    window.scrollTo(0, 0);
-    (document.querySelector('#question-title') ?? document.querySelector('#main')).focus({ preventScroll: true });
+    const heading = page === 'concepts' && topic ? document.getElementById(`textbook-${topic}`) : null;
+    if (heading) {
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: 'start' });
+    } else {
+      window.scrollTo(0, 0);
+      (document.querySelector('#question-title') ?? document.querySelector('#main')).focus({ preventScroll: true });
+    }
   }
 }
 
@@ -1025,16 +1082,22 @@ document.addEventListener('click', event => {
   }
 });
 
+function updateConceptSearch(value) {
+  if (value === conceptSearch) return;
+  conceptSearch = value;
+  const results = chapterGrid(value);
+  document.querySelector('#concept-count').textContent = results.count;
+  document.querySelector('#concept-results').innerHTML = results.html;
+}
+
 document.addEventListener('input', event => {
-  if (event.target.id === 'concept-search') {
-    conceptSearch = event.target.value;
-    document.querySelector('#concept-results').innerHTML = chapterGrid(conceptSearch);
-  }
+  if (event.target.id === 'concept-search' && !event.isComposing) updateConceptSearch(event.target.value);
   if (event.target.id === 'review-search' && !event.isComposing) updateReviewSearch(event.target.value);
   if (event.target.id === 'practical-search' && !event.isComposing) updatePracticalSearch(event.target.value);
 });
 
 document.addEventListener('compositionend', event => {
+  if (event.target.id === 'concept-search') updateConceptSearch(event.target.value);
   if (event.target.id === 'review-search') updateReviewSearch(event.target.value);
   if (event.target.id === 'practical-search') updatePracticalSearch(event.target.value);
 });
