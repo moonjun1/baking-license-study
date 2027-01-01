@@ -22,6 +22,7 @@ const sessionTitles = { practice: '문제 풀기', exam: 'CBT 모의고사', rev
 const reviewTypeLabels = { incorrect: '오답', unanswered: '미응답', unknown: '선택 기록 없음' };
 const storageKey = 'baking-license-study-v1';
 const lastSectionKey = `${storageKey}-last-section`;
+const savedSectionsKey = `${storageKey}-saved-sections`;
 const mockSize = 60;
 const mockDuration = 60 * 60 * 1000;
 const passPercent = 60;
@@ -42,6 +43,23 @@ function restoreLastSection() {
     return localStorage.getItem(lastSectionKey) ?? '';
   } catch {
     return '';
+  }
+}
+
+function textbookPosition(position) {
+  const [chapterId, topic] = position.split('/');
+  if (position !== `${chapterId}/${topic}`) return;
+  const section = lessonsByChapter.get(chapterId)?.find(([id]) => id === topic);
+  return section ? { chapter: chapterById.get(chapterId), section } : undefined;
+}
+
+function restoreSavedSections() {
+  try {
+    const positions = JSON.parse(localStorage.getItem(savedSectionsKey));
+    return new Set(Array.isArray(positions) ? positions.filter(position =>
+      typeof position === 'string' && textbookPosition(position)) : []);
+  } catch {
+    return new Set();
   }
 }
 
@@ -72,6 +90,7 @@ if (!progress.wrongAnswers || typeof progress.wrongAnswers !== 'object' || Array
 let menuOpen = false;
 let currentRoute = '';
 let lastSection = restoreLastSection();
+const savedSections = restoreSavedSections();
 let conceptSearch = '';
 let quizFilter = 'all';
 let quizUnansweredOnly = false;
@@ -231,17 +250,16 @@ function chapterProgressCard(chapter, { total, answered, review }) {
 }
 
 function lastSectionCard() {
-  const [chapterId, topic] = lastSection.split('/');
-  const chapter = chapterById.get(chapterId);
-  const section = lessonsByChapter.get(chapterId)?.find(([id]) => id === topic);
-  if (!section) return '';
+  const recent = textbookPosition(lastSection);
+  if (!recent) return '';
+  const { chapter, section } = recent;
   return `<section class="panel resume-section" aria-labelledby="last-section-title">
     ${iconTile('menu_book', 'sage')}
     <div>
       <p>최근 읽은 절 · ${chapter.title}</p>
       <h2 id="last-section-title">${section[1]}</h2>
     </div>
-    ${link('이어서 읽기', `concepts/${chapterId}/${topic}`, 'secondary')}
+    ${link('이어서 읽기', `concepts/${chapter.id}/${section[0]}`, 'secondary')}
   </section>`;
 }
 
@@ -294,6 +312,7 @@ function concepts(chapter, topic) {
       <div class="toolbar">
         <label class="search">${icon('search')}<input type="search" id="concept-search" placeholder="개념이나 용어 검색" aria-label="개념이나 용어 검색"></label>
         <div class="button-row concept-tools"><span class="toolbar-note">${progress.completed.length} / ${chapters.length}개 단원 완료</span>
+          ${link(savedSections.size ? `저장한 절 ${savedSections.size}개` : '저장한 절', 'concepts/saved', 'secondary', '')}
           ${link('PDF 자료실', 'concepts/library', 'secondary', '')}</div>
       </div>
       <p id="concept-count" class="toolbar-note filter-count" role="status">${results.count}</p>
@@ -333,8 +352,13 @@ function chapterTextbook(chapter, topic) {
     <div class="textbook-body">
       ${sections.map(section => {
         const [id, title] = section;
+        const position = `${chapter.id}/${id}`;
+        const saved = savedSections.has(position);
         return `<section class="panel textbook-section" aria-labelledby="textbook-${id}">
-          <h2 id="textbook-${id}" tabindex="-1">${title}</h2>
+          <div class="textbook-section-heading">
+            <h2 id="textbook-${id}" tabindex="-1">${title}</h2>
+            <button class="btn ghost section-bookmark" data-action="toggle-saved-section" data-value="${position}" aria-label="${title} 절 저장" aria-pressed="${saved}">절 저장${icon(saved ? 'check' : 'bookmark')}</button>
+          </div>
           ${textbookSectionBody(section)}
         </section>`;
       }).join('')}
@@ -350,6 +374,21 @@ function chapterTextbook(chapter, topic) {
         <li>${link('공개 PDF 자료실', 'concepts/library')}</li>
       </ul>
     </section>`;
+}
+
+function savedConcepts() {
+  const heading = link('전체 개념', 'concepts', 'back', 'arrow_back')
+    + intro('저장한 절', '다시 읽고 싶은 교재 절을 이 브라우저에 모아 둡니다.');
+  if (!savedSections.size) {
+    return heading + emptyState('저장한 절이 없어요', '교재 절의 절 저장 버튼을 누르면 여기에 표시돼요.', 'bookmark', link('개념 학습', 'concepts', 'secondary'));
+  }
+  return heading + `<div class="lesson-stack saved-concepts">${[...savedSections].reverse().map(position => {
+    const { chapter, section: [, title] } = textbookPosition(position);
+    return `<article class="panel saved-concept">
+      <div><p>${chapter.title}</p><h2><a href="#concepts/${position}">${title}${icon('arrow_forward')}</a></h2></div>
+      <button class="btn secondary" data-action="toggle-saved-section" data-value="${position}" aria-label="${title} 저장 해제">저장 해제</button>
+    </article>`;
+  }).join('')}</div>`;
 }
 
 function textbookSectionBody([id, , body, reading, exercise]) {
@@ -989,7 +1028,10 @@ function activeSession(session) {
 
 function view(page, id, topic) {
   switch (page) {
-    case 'concepts': return id === 'library' ? conceptLibrary() : concepts(chapterById.get(id), topic);
+    case 'concepts':
+      if (id === 'library') return conceptLibrary();
+      if (id === 'saved') return savedConcepts();
+      return concepts(chapterById.get(id), topic);
     case 'quiz': return quiz();
     case 'exam': return id ? archivedExamResult(id) : exam();
     case 'practical': return practicalPage();
@@ -1173,6 +1215,26 @@ document.addEventListener('click', event => {
   switch (type) {
     case 'menu': toggleMenu(); break;
     case 'print-chapter': void printChapter(); break;
+    case 'toggle-saved-section': {
+      if (!textbookPosition(value)) break;
+      const saved = !savedSections.delete(value);
+      if (saved) savedSections.add(value);
+      try {
+        localStorage.setItem(savedSectionsKey, JSON.stringify([...savedSections]));
+      } catch {
+        storageAvailable = false;
+      }
+      if (currentRoute === 'concepts/saved') {
+        const index = [...document.querySelectorAll('.saved-concept button')].indexOf(button);
+        render();
+        const remaining = document.querySelectorAll('.saved-concept button');
+        (remaining[Math.min(index, remaining.length - 1)] ?? document.querySelector('#main')).focus();
+      } else {
+        button.setAttribute('aria-pressed', String(saved));
+        button.innerHTML = `절 저장${icon(saved ? 'check' : 'bookmark')}`;
+      }
+      break;
+    }
     case 'complete':
       progress.completed = progress.completed.includes(value)
         ? progress.completed.filter(chapterId => chapterId !== value)

@@ -279,6 +279,16 @@ main:focus, #question-title:focus { outline: none; }
 .textbook-body { display: grid; gap: 15px; }
 .textbook-body .textbook-section + .textbook-section { margin-top: 0; }
 .textbook-summary > h2, .textbook-section h2 { scroll-margin-top: 75px; }
+.textbook-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.textbook-section-heading h2 { min-width: 0; overflow-wrap: anywhere; }
+.section-bookmark { flex-shrink: 0; min-height: 36px; padding-inline: 7px; }
+.section-bookmark[aria-pressed="true"] { border-color: var(--line); background: var(--sage); color: var(--green); }
+.saved-concept { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 15px; padding: 15px; }
+.saved-concept > div { flex: 1 1 240px; min-width: 0; }
+.saved-concept p { font-size: 13px; }
+.saved-concept h2 { margin-top: 4px; font-size: 18px; }
+.saved-concept h2 a { display: inline-flex; align-items: center; gap: 7px; }
+.saved-concept h2 .symbol { color: var(--accent); font-size: 17px; }
 .textbook-section p {
   max-width: 76ch;
   margin-top: 11px;
@@ -584,13 +594,14 @@ progress::-moz-progress-bar { background: var(--accent); }
 
   body:has(.printable-chapter) { background: #fff; overflow: visible; }
   body:has(.printable-chapter) :is(.skip, .sidebar, .mobile-header, .menu-shade, #concept-preview),
-  .printable-chapter :is(.back, .chapter-study-actions, .detail-actions, .fine-print, .symbol, .sources),
+  .printable-chapter :is(.back, .chapter-study-actions, .detail-actions, .fine-print, .symbol, .sources, .section-bookmark),
   .printable-chapter .detail-intro :is(.tile, .chip),
   .printable-chapter .textbook-contents small,
   .printable-chapter .textbook-sources li:has(> a[href^="#"]) { display: none; }
   .printable-chapter.content { page: textbook; margin: 0; max-width: none; padding: 0; }
   .printable-chapter :focus-visible { outline: none; }
   .printable-chapter :is(h1, h2, h3, summary) { break-after: avoid; }
+  .printable-chapter .textbook-section-heading { display: block; break-after: avoid; }
   .printable-chapter :is(p, li) { orphans: 3; widows: 3; }
   .printable-chapter .panel { border: 0; border-radius: 0; background: transparent; }
   .printable-chapter .detail-intro { display: block; padding: 0 0 12pt; border-bottom: 1px solid #946e5b; }
