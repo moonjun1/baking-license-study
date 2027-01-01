@@ -64,7 +64,7 @@ function restoreSavedSections() {
 }
 
 const progress = {
-  completed: [], answered: {}, wrong: [], practical: [], session: null,
+  completed: [], answered: {}, wrong: [], incorrectCounts: {}, practical: [], session: null,
   ...restoreProgress(),
 };
 if (!Array.isArray(progress.examHistory)) progress.examHistory = [];
@@ -100,6 +100,7 @@ let practicalPdfUrl = '';
 let reviewFilter = 'all';
 let reviewType = 'all';
 let reviewSearch = '';
+let reviewOrder = 'default';
 let resultFilter = null;
 let clockId;
 let storageAvailable = true;
@@ -765,12 +766,14 @@ function reviewAnswerType(id) {
 
 function reviewCandidates() {
   const terms = reviewSearch.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
-  return progress.wrong.map(id => questionById.get(id)).filter(question => {
+  const matches = progress.wrong.map(id => questionById.get(id)).filter(question => {
     if (!question || (reviewFilter !== 'all' && question.chapter !== reviewFilter)) return false;
     if (reviewType !== 'all' && reviewAnswerType(question.id) !== reviewType) return false;
     const text = `${question.prompt} ${question.choices.join(' ')} ${question.explanation}`.normalize('NFKC').toLowerCase();
     return terms.every(term => text.includes(term));
   });
+  if (reviewOrder === 'frequent') matches.sort((a, b) => (progress.incorrectCounts[b.id] ?? 0) - (progress.incorrectCounts[a.id] ?? 0));
+  return matches;
 }
 
 function answerComparison(question, answer) {
@@ -787,12 +790,13 @@ function reviewResults(matches) {
   }
   return `<div class="button-row review-actions">
       ${action(`${matches.length}문항 다시 풀기`, 'start-review')}
-      ${matches.length > practiceSize ? action(`${practiceSize}문항 빠른 복습`, 'start-review-quick', 'secondary', '') : ''}
+      ${matches.length > practiceSize ? action(reviewOrder === 'frequent' ? `목록 앞 ${practiceSize}문항 복습` : `${practiceSize}문항 빠른 복습`, 'start-review-quick', 'secondary', '') : ''}
     </div>
     <div class="lesson-stack">${matches.map(question => {
       const answer = progress.wrongAnswers[question.id];
       const type = reviewAnswerType(question.id);
-      return `<details class="panel wrong"><summary><span>${chip(chapterById.get(question.chapter).title)} ${chip(reviewTypeLabels[type])} <strong>${question.prompt}</strong></span>${icon('chevron_right')}</summary>
+      const incorrectCount = progress.incorrectCounts[question.id];
+      return `<details class="panel wrong"><summary><span>${chip(chapterById.get(question.chapter).title)} ${chip(reviewTypeLabels[type])} ${incorrectCount ? chip(`${incorrectCount}회 틀림`) : ''} <strong>${question.prompt}</strong></span>${icon('chevron_right')}</summary>
         <div>${answerComparison(question, answer)}<p>${question.explanation}</p>
           <div class="button-row">
             ${conceptLink(question.chapter, '관련 개념', question.topic)}
@@ -819,7 +823,12 @@ function review() {
         <option value="unanswered" ${reviewType === 'unanswered' ? 'selected' : ''}>미응답 문항</option>
         ${showUnknown ? `<option value="unknown" ${reviewType === 'unknown' ? 'selected' : ''}>선택 기록 없음</option>` : ''}
       </select></label>
+      <label class="select-label"><span id="review-order-label">정렬</span><select id="review-order" aria-labelledby="review-order-label" aria-describedby="review-order-note">
+        <option value="default">기본 순서</option>
+        <option value="frequent" ${reviewOrder === 'frequent' ? 'selected' : ''}>틀린 횟수 많은 순</option>
+      </select></label>
     </div>
+    <p class="toolbar-note" id="review-order-note">오답 횟수는 기록 기능이 추가된 뒤의 풀이부터 누적돼요.</p>
     <p class="toolbar-note filter-count" id="review-count" role="status">복습할 문제 ${matches.length}문항</p>
     <div id="review-results">${reviewResults(matches)}</div>`;
 }
@@ -889,6 +898,7 @@ function record(id, answer) {
   } else {
     progress.wrong.unshift(id);
     progress.wrongAnswers[id] = answer;
+    progress.incorrectCounts[id] = (progress.incorrectCounts[id] ?? 0) + 1;
   }
 }
 
@@ -1371,9 +1381,13 @@ document.addEventListener('click', event => {
       restoreControl('#review-search');
       break;
     case 'start-review':
-    case 'start-review-quick':
-      start('review', reviewCandidates(), type === 'start-review-quick' ? practiceSize : undefined);
+      start('review', reviewCandidates());
       break;
+    case 'start-review-quick': {
+      const matches = reviewCandidates();
+      start('review', reviewOrder === 'frequent' ? matches.slice(0, practiceSize) : matches, practiceSize);
+      break;
+    }
     case 'retry-questions':
       start('review', value.split(',').map(questionId => questionById.get(questionId)).filter(Boolean));
       break;
@@ -1515,6 +1529,7 @@ document.addEventListener('change', event => {
   else if (control.id === 'quiz-status') quizUnansweredOnly = control.value === 'unanswered';
   else if (control.id === 'review-filter') reviewFilter = control.value;
   else if (control.id === 'review-type') reviewType = control.value;
+  else if (control.id === 'review-order') reviewOrder = control.value;
   else return;
   render();
   document.getElementById(control.id)?.focus();
