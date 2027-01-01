@@ -468,6 +468,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .map-grid button.current.marked::after { background: var(--white); }
 .map-grid button:hover { border-color: var(--accent); }
 .result .button-row { justify-content: center; margin-top: 17px; }
+.result .result-filter-actions { margin-top: 8px; }
 .score { color: var(--accent); font-weight: 840; line-height: 1.2; font-size: 52px; }
 .score small { font-size: 20px; margin-left: 3px; }
 .result-topics { margin-top: 22px; }

@@ -828,6 +828,11 @@ function result(session, subtitle = sessionTitles[session.kind]) {
   const availableRows = rows.filter(row => row.question);
   const markedRows = availableRows.filter(row => row.marked);
   const markedOnly = resultFilter === 'marked' && markedRows.length > 0;
+  const responseFilters = examResult ? [
+    { id: 'incorrect', label: '오답', rows: availableRows.filter(({ answer }) => answer !== 0 && answer !== undefined) },
+    { id: 'unanswered', label: '미응답', rows: availableRows.filter(({ answer }) => answer === undefined) },
+  ].filter(filter => filter.rows.length) : [];
+  const responseFilter = responseFilters.find(filter => filter.id === resultFilter);
   let explanations = availableRows;
   let explanationTitle = '정답 및 해설';
   let explanationNote = '문항을 펼치면 선택한 답과 해설을 볼 수 있어요.';
@@ -839,10 +844,14 @@ function result(session, subtitle = sessionTitles[session.kind]) {
     explanations = markedRows;
     explanationTitle = '표시한 문항 해설';
     explanationNote = `시험 중 나중에 보기로 표시한 ${markedRows.length}문항`;
+  } else if (responseFilter) {
+    explanations = responseFilter.rows;
+    explanationTitle = `${responseFilter.label} 문항 해설`;
+    explanationNote = `${responseFilter.label} ${explanations.length}문항`;
   }
-  const filtered = Boolean(chapter || markedOnly);
+  const filtered = Boolean(chapter || markedOnly || responseFilter);
   const retryRows = markedOnly ? explanations : explanations.filter(row => row.answer !== 0);
-  const retryLabel = markedOnly ? '표시한' : examResult || unanswered ? '오답·미응답' : '오답';
+  const retryLabel = responseFilter?.label ?? (markedOnly ? '표시한' : examResult || unanswered ? '오답·미응답' : '오답');
   const retry = retryRows.length
     ? action(`${retryLabel} ${retryRows.length}문항 다시 풀기`, 'retry-questions', 'secondary', '', retryRows.map(row => row.question.id).join(','))
     : '';
@@ -856,6 +865,12 @@ function result(session, subtitle = sessionTitles[session.kind]) {
         ${filtered ? '' : retry}
         ${markedRows.length ? action(`표시한 ${markedRows.length}문항 보기`, 'filter-result', 'secondary', 'bookmark', 'marked') : ''}
         ${link('학습 홈', 'home', 'secondary', '')}</div>
+      ${responseFilters.length ? `<div class="button-row result-filter-actions" role="group" aria-label="응답 유형별 해설">
+        ${responseFilters.map(({ id, label, rows }) => {
+          const active = responseFilter?.id === id;
+          return `<button class="btn ${active ? 'secondary' : 'ghost'}" data-action="filter-result" data-value="${active ? '' : id}" aria-pressed="${active}">${label} ${rows.length}문항 보기</button>`;
+        }).join('')}
+      </div>` : ''}
     </section>
     ${examResult && chapterTotals.size ? chapterResults(chapterTotals) : ''}
     <div class="section-head session-review"><div><h2 id="result-explanations" tabindex="-1">${explanationTitle}</h2><p>${explanationNote}</p></div>
