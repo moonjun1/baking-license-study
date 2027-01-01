@@ -849,6 +849,33 @@ function finish(timedOut = false) {
   else render(true);
 }
 
+function showExamSubmission(trigger, session) {
+  const unanswered = session.ids.reduce((indices, id, index) => {
+    if (session.answers[id] === undefined) indices.push(index);
+    return indices;
+  }, []);
+  const description = unanswered.length
+    ? `아직 답하지 않은 문항이 ${unanswered.length}개 있어요. 제출하면 채점이 시작됩니다.`
+    : '모든 문항에 답했어요. 제출하면 채점이 시작됩니다.';
+  const dialog = document.querySelector('#exam-submit');
+  if (typeof dialog.showModal !== 'function') {
+    if (window.confirm(description + ' 시험을 제출할까요?')) finish();
+    return;
+  }
+  const time = document.querySelector('#countdown')?.textContent;
+  dialog.innerHTML = `
+    <h2 id="exam-submit-title">시험을 제출할까요?</h2>
+    <p id="exam-submit-description">${description}</p>
+    ${time ? `<p class="exam-submit-time" role="timer" aria-label="남은 시간">남은 시간 <strong id="exam-submit-countdown">${time}</strong></p>` : ''}
+    <div class="button-row">
+      <form method="dialog"><button class="btn secondary" autofocus>계속 풀기</button></form>
+      ${unanswered.length ? action(`첫 미응답 ${unanswered[0] + 1}번으로 이동`, 'jump-question', 'secondary', '', unanswered[0]) : ''}
+      ${action('최종 제출', 'confirm-exam-submit', 'primary', '')}
+    </div>`;
+  trigger.focus({ preventScroll: true });
+  dialog.showModal();
+}
+
 function chapterResults(results) {
   const ordered = [...results.entries()].sort(([, first], [, second]) =>
     first.correct * second.total - second.correct * first.total);
@@ -1055,7 +1082,10 @@ function updateClock() {
   }
   const timer = document.querySelector('#countdown');
   if (!timer) return;
-  timer.textContent = [Math.floor(seconds / 60), seconds % 60].map(number => String(number).padStart(2, '0')).join(':');
+  const time = [Math.floor(seconds / 60), seconds % 60].map(number => String(number).padStart(2, '0')).join(':');
+  timer.textContent = time;
+  const confirmationTimer = document.querySelector('#exam-submit-countdown');
+  if (confirmationTimer) confirmationTimer.textContent = time;
   const limit = seconds <= 60 ? 1 : seconds <= 300 ? 5 : 0;
   const warning = document.querySelector('#clock-warning');
   const message = limit ? `${limit}분 이하` : '';
@@ -1088,7 +1118,8 @@ function render(moveFocus = false) {
       ${view(page, id, topic)}
       ${!storageAvailable ? '<p class="fine-print" role="status">이 브라우저에서는 학습 기록을 저장할 수 없어 페이지를 닫으면 기록이 사라질 수 있어요.</p>' : ''}
     </main>
-    <dialog id="concept-preview" aria-labelledby="concept-preview-title"></dialog>`;
+    <dialog id="concept-preview" aria-labelledby="concept-preview-title"></dialog>
+    <dialog id="exam-submit" aria-labelledby="exam-submit-title" aria-describedby="exam-submit-description"></dialog>`;
   syncMobileMenu();
   document.title = `${chapter?.title ?? nav.find(([route]) => route === section)?.[2] ?? '학습 홈'} · 빵굽는 노트`;
   const search = document.querySelector('#concept-search');
@@ -1338,11 +1369,12 @@ document.addEventListener('click', event => {
       save();
       render(true);
       break;
-    case 'submit-exam': {
-      const missing = session.ids.length - Object.keys(session.answers).length;
-      if (window.confirm(missing ? `아직 답하지 않은 ${missing}문항이 있어요. 시험을 제출할까요?` : '모의고사를 제출할까요?')) finish();
+    case 'submit-exam':
+      if (session.kind === 'exam' && !session.finished) showExamSubmission(button, session);
       break;
-    }
+    case 'confirm-exam-submit':
+      if (document.querySelector('#exam-submit').open) finish();
+      break;
     case 'filter-result':
       resultFilter = value || null;
       render();

@@ -361,7 +361,20 @@ main:focus, #question-title:focus { outline: none; }
 .pdf-card-action { margin-top: auto; padding-top: 4px; }
 #concept-preview { width: min(680px, calc(100% - 28px)); max-width: none; max-height: min(750px, calc(100% - 28px)); padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--text); }
 #concept-preview[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
-#concept-preview::backdrop { background: #291b15a3; }
+#concept-preview::backdrop, #exam-submit::backdrop { background: #291b15a3; }
+#exam-submit {
+  width: min(480px, calc(100% - 28px));
+  max-width: none;
+  padding: clamp(17px, 4vw, 25px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+}
+#exam-submit h2 { font-size: 23px; }
+#exam-submit p { margin-top: 7px; }
+#exam-submit .button-row { justify-content: flex-end; margin-top: 17px; }
+.exam-submit-time strong { color: var(--accent); font-variant-numeric: tabular-nums; }
 .concept-preview-head, .concept-preview-foot { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 12px 15px; }
 .concept-preview-head { border-bottom: 1px solid var(--line); }
 .concept-preview-head h2 { margin: 0; font-size: clamp(18px, 3.8vw, 23px); }
