@@ -1,6 +1,6 @@
 import { chapters, practical, official } from './content.mjs';
 import { questions } from './questions.mjs';
-import { textbook } from './textbook.mjs';
+import { textbook, textbookMedia } from './textbook.mjs';
 
 const app = document.querySelector('#app');
 const questionById = new Map(questions.map(question => [question.id, question]));
@@ -132,7 +132,7 @@ function chapterGrid(query = '') {
   let chapterCount = 0;
   let sectionCount = 0;
   const results = chapters.map(chapter => {
-    const sections = textbook[chapter.id].sections.filter(([, title, body]) => matches([title, ...body].join(' ')));
+    const sections = textbook[chapter.id].sections.filter(([id, title, body]) => matches([title, textbookMedia[id]?.title, ...body].join(' ')));
     if (!sections.length && !matches([chapter.title, chapter.description, ...chapter.lessons.flat(2)].join(' '))) return '';
     chapterCount += 1;
     sectionCount += sections.length;
@@ -257,7 +257,8 @@ function chapterTextbook(chapter, topic) {
   const topics = [['summary', '핵심 요약'], ...sections.map(([id, title]) => [id, title]), ['check', '단원 확인'], ['sources', '참고 자료']];
   return `<nav class="panel textbook-contents" aria-labelledby="textbook-contents-heading">
       <h2 id="textbook-contents-heading">차례</h2>
-      <ul>${topics.map(([id, title]) => `<li><a href="#concepts/${chapter.id}/${id}"${topic === id ? ' aria-current="location"' : ''}>${title}</a></li>`).join('')}</ul>
+      <ul>${topics.map(([id, title]) => `<li><a href="#concepts/${chapter.id}/${id}"${topic === id ? ' aria-current="location"' : ''}>
+        <span>${title}</span>${textbookMedia[id] ? '<small>사진·영상</small>' : ''}</a></li>`).join('')}</ul>
     </nav>
     <section class="textbook-summary" aria-labelledby="textbook-summary">
       <h2 id="textbook-summary" tabindex="-1">핵심 요약</h2>
@@ -266,7 +267,9 @@ function chapterTextbook(chapter, topic) {
     <div class="textbook-body">
       ${sections.map(([id, title, body]) => `<section class="panel textbook-section" aria-labelledby="textbook-${id}">
         <h2 id="textbook-${id}" tabindex="-1">${title}</h2>
-        ${body.map(paragraph => `<p>${paragraph}</p>`).join('')}
+        ${body.slice(0, 2).map(paragraph => `<p>${paragraph}</p>`).join('')}
+        ${textbookMedia[id] ? textbookVisual(textbookMedia[id]) : ''}
+        ${body.slice(2).map(paragraph => `<p>${paragraph}</p>`).join('')}
       </section>`).join('')}
     </div>
     <section class="panel textbook-section" aria-labelledby="textbook-check">
@@ -279,6 +282,21 @@ function chapterTextbook(chapter, topic) {
         ${sources.map(([title, href]) => `<li>${external(title, href, 'ghost')}</li>`).join('')}
       </ul>
     </section>`;
+}
+
+function textbookVisual({ image, alt, caption, title, href, cue }) {
+  return `<div class="textbook-visual">
+    <figure>
+      <img src="./assets/textbook/${image}.webp" alt="${alt}" width="960" height="640" loading="lazy" decoding="async">
+      <figcaption>${caption} <small>AI 생성 학습 이미지</small></figcaption>
+    </figure>
+    <aside class="textbook-video" aria-labelledby="video-${image}">
+      <span class="textbook-video-source">King Arthur Baking · 영어</span>
+      <h3 id="video-${image}">${title}</h3>
+      <p>${cue}</p>
+      <a class="btn secondary" href="${href}" target="_blank" rel="noopener" aria-label="시연 영상 보기 · ${title} (새 탭)">시연 영상 보기 ${icon('arrow_outward')}</a>
+    </aside>
+  </div>`;
 }
 
 function chapterLessons(chapter, headingTag = 'h2') {

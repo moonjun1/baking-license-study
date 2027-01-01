@@ -26,6 +26,43 @@ const references = {
   korea: ['식품안전나라 · 국내 식품 기준 및 위해정보', 'https://www.foodsafetykorea.go.kr/main.do'],
 };
 
+const bakingVideos = 'https://www.kingarthurbaking.com/videos/baking-skills';
+
+export const textbookMedia = {
+  'mixing-development': {
+    image: 'windowpane',
+    alt: '두 손 사이로 늘린 밀 반죽 중앙이 얇고 반투명하게 비치는 모습.',
+    caption: '반죽을 천천히 늘려 막의 두께와 찢어지는 가장자리를 봅니다.',
+    title: '반죽 막 확인하기(윈도페인 테스트)',
+    href: `${bakingVideos}/how-to-tell-if-bread-dough-is-fully-kneaded`,
+    cue: '작은 반죽 조각을 잡아당기는 속도와 빛이 비치는 막의 상태를 보세요. 필요한 막의 두께는 품목에 따라 달라요.',
+  },
+  'bulk-and-fold': {
+    image: 'bulk-fermentation',
+    alt: '투명한 발효통 옆면에 기포가 보이고 반죽 높이가 파란 시작 표시보다 높아진 모습.',
+    caption: '같은 발효통에서 반죽의 시작 높이와 기포, 윗면의 형태를 함께 비교합니다.',
+    title: '1차 발효 중 반죽 늘려 접기',
+    href: 'https://www.kingarthurbaking.com/blog/2019/07/22/bulk-fermentation',
+    cue: '본문의 ‘Stretch and Fold’ 영상에서 반죽 가장자리를 들어 가운데로 접는 동작을 보세요. 접는 횟수는 배합과 반죽 상태에 맞춰요.',
+  },
+  'shape-tension': {
+    image: 'loaf-shaping',
+    alt: '직사각형으로 편 식빵 반죽을 양손으로 잡아 한쪽 끝부터 원통 모양으로 마는 모습.',
+    caption: '반죽의 두께와 말리는 폭을 고르게 유지하고, 끝의 이음매를 닫습니다.',
+    title: '식빵 반죽 말기와 팬닝',
+    href: `${bakingVideos}/how-to-shape-a-sandwich-loaf`,
+    cue: '반죽을 일정한 폭으로 말고 이음매를 닫아 팬에 넣는 방향을 보세요. 시험에서는 과제별 분할량과 팬닝 지시를 따르세요.',
+  },
+  'steam-and-score': {
+    image: 'bread-scoring',
+    alt: '굽기 전 타원형 반죽 위에 빵 칼로 길게 칼집을 내는 모습.',
+    caption: '칼집은 굽는 동안 반죽이 열릴 위치를 정합니다. 사진은 타원형 빵의 예입니다.',
+    title: '바게트 반죽에 칼집 내기',
+    href: `${bakingVideos}/how-to-slash-a-baguette`,
+    cue: '칼날의 각도와 칼집이 이어지는 위치를 보세요. 영상 속 바게트의 칼집은 사진의 타원형 빵과 배열이 달라요.',
+  },
+};
+
 export const textbook = {
   ingredients: {
     sections: [

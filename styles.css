@@ -243,6 +243,8 @@ main:focus, #question-title:focus { outline: none; }
 .textbook-contents a {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 7px;
   min-height: 42px;
   padding: 7px 11px;
   border-radius: 8px;
@@ -254,6 +256,7 @@ main:focus, #question-title:focus { outline: none; }
   line-height: 1.45;
 }
 .textbook-contents a:hover, .textbook-contents a[aria-current] { background: var(--rose); }
+.textbook-contents a small { flex-shrink: 0; color: var(--muted); font-size: 11px; font-weight: 650; }
 .textbook-summary, .textbook-body, .textbook-body + .textbook-section, .textbook-section + .textbook-section { margin-top: 18px; }
 .textbook-summary > h2 { margin-bottom: 10px; }
 .textbook-body { display: grid; gap: 15px; }
@@ -267,6 +270,36 @@ main:focus, #question-title:focus { outline: none; }
   color: var(--text);
   overflow-wrap: anywhere;
 }
+.textbook-visual {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 14px;
+  max-width: 760px;
+  margin-block: 18px;
+}
+.textbook-visual figure, .textbook-video {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  overflow: hidden;
+}
+.textbook-visual figure { background: #fffaf4; }
+.textbook-visual img { display: block; width: 100%; height: auto; }
+.textbook-visual figcaption { padding: 10px 12px; color: var(--text); font-size: 13px; line-height: 1.6; }
+.textbook-visual figcaption small { display: block; color: var(--muted); margin-top: 4px; }
+.textbook-video {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(14px, 2.5vw, 22px);
+  background: #fbf0e6;
+}
+.textbook-video-source { display: flex; align-items: center; gap: 6px; color: var(--accent); font-size: 13px; font-weight: 700; }
+.textbook-video-source::before { content: ""; border-block: 5px solid transparent; border-inline-start: 8px solid currentColor; }
+.textbook-video h3 { margin-top: 8px; font-size: clamp(17px, 2vw, 21px); }
+.textbook-video p { margin-top: 5px; font-size: 14px; line-height: 1.65; }
+.textbook-video .btn { margin-top: 12px; }
 .textbook-check, .textbook-sources { margin: 11px 0 0; }
 .textbook-check details { max-width: 76ch; padding: 0 12px; border-radius: 8px; background: #fbf0e6; }
 .textbook-check details + details { margin-top: 7px; }
