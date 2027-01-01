@@ -565,3 +565,49 @@ progress::-moz-progress-bar { background: var(--accent); }
 @media (min-width: 1101px) {
   .mode-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+@media print {
+  @page textbook {
+    size: A4;
+    margin: 15mm 17mm 17mm;
+
+    @bottom-left { content: "빵굽는 노트 · 제빵기능사"; font-size: 9pt; color: #57483f; }
+    @bottom-right { content: counter(page); font-size: 9pt; color: #57483f; }
+  }
+
+  body:has(.printable-chapter) { background: #fff; overflow: visible; }
+  body:has(.printable-chapter) :is(.skip, .sidebar, .mobile-header, .menu-shade, #concept-preview),
+  .printable-chapter :is(.back, .chapter-study-actions, .detail-actions, .fine-print, .symbol, .sources),
+  .printable-chapter .detail-intro :is(.tile, .chip),
+  .printable-chapter .textbook-contents small,
+  .printable-chapter .textbook-sources li:has(> a[href^="#"]) { display: none; }
+  .printable-chapter.content { page: textbook; margin: 0; max-width: none; padding: 0; }
+  .printable-chapter :focus-visible { outline: none; }
+  .printable-chapter :is(h1, h2, h3, summary) { break-after: avoid; }
+  .printable-chapter :is(p, li) { orphans: 3; widows: 3; }
+  .printable-chapter .panel { border: 0; border-radius: 0; background: transparent; }
+  .printable-chapter .detail-intro { display: block; padding: 0 0 12pt; border-bottom: 1px solid #946e5b; }
+  .printable-chapter .detail-intro .page-intro h1 { font-size: 25pt; }
+  .printable-chapter .detail-intro .page-intro p { font-size: 11pt; color: #57483f; }
+  .printable-chapter .textbook-contents { break-inside: avoid; padding: 0; }
+  .printable-chapter .textbook-contents ul { display: block; columns: 2; column-gap: 19pt; list-style: disc; padding-inline-start: 14pt; }
+  .printable-chapter .textbook-contents li { break-inside: avoid; margin-bottom: 4pt; }
+  .printable-chapter .textbook-contents a { display: inline; padding: 0; border: 0; background: transparent; font-size: 10pt; }
+  .printable-chapter :is(.textbook-body, .lesson-stack) { display: block; }
+  .printable-chapter :is(.textbook-section, .lesson) { padding: 8pt 0; border-top: 1px solid #d4c4ba; }
+  .printable-chapter :is(.lesson, details, .textbook-visual, .textbook-reading) { break-inside: avoid; }
+  .printable-chapter :is(.lesson, .textbook-section) p { max-width: none; margin-top: 6pt; color: #281d17; font-size: 11pt; line-height: 1.48; }
+  .printable-chapter .textbook-check p { margin-top: 0; padding-bottom: 7pt; }
+  .printable-chapter .textbook-body .textbook-section + .textbook-section { margin-top: 6pt; }
+  .printable-chapter .textbook-visual { grid-template-columns: 42% 1fr; gap: 10pt; margin-block: 8pt; }
+  .printable-chapter .textbook-visual :is(figure, aside) { background: transparent; }
+  .printable-chapter :is(.textbook-sources, .textbook-reading, .textbook-video) a {
+    display: inline;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #742c22;
+    text-decoration: underline;
+  }
+  .printable-chapter .textbook-reading li, .printable-chapter .textbook-sources li { margin-bottom: 3pt; }
+}

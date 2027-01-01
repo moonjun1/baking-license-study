@@ -84,6 +84,7 @@ let reviewSearch = '';
 let resultFilter = null;
 let clockId;
 let storageAvailable = true;
+const printDetails = [];
 
 function save() {
   try {
@@ -282,10 +283,11 @@ function concepts(chapter, topic) {
   return `
     ${link('전체 개념', 'concepts', 'back', 'arrow_back')}
     <header class="panel detail-intro">${iconTile(chapter.icon, chapter.color)}${intro(chapter.title, chapter.description)}${done ? chip('학습 완료') : ''}</header>
-    ${applied || review ? `<div class="button-row chapter-study-actions">
+    <div class="button-row chapter-study-actions">
       ${applied ? action(`응용 ${applied}문항 풀기`, 'start-applied-chapter', 'primary', '', chapter.id) : ''}
       ${review ? action(`복습할 ${review}문항 보기`, 'review-chapter', 'secondary', '', chapter.id) : ''}
-    </div>` : ''}
+      ${action('인쇄·PDF 저장', 'print-chapter', 'secondary', '')}
+    </div>
     ${chapterTextbook(chapter, topic)}
     <div class="panel detail-actions">
       <div class="button-row">${action(done ? '학습 완료 취소' : '학습 완료', 'complete', done ? 'secondary' : 'primary', done ? '' : 'check', chapter.id)}${action('이 단원 문제 풀기', 'start-chapter', 'secondary', 'arrow_forward', chapter.id)}</div>
@@ -985,6 +987,7 @@ function render(moveFocus = false) {
   clearInterval(clockId);
   const [page = 'home', id, topic] = currentRoute.split('/');
   const section = page === 'session' ? sessionSection() : page;
+  const chapter = page === 'concepts' ? chapterById.get(id) : undefined;
   const session = progress.session;
   const progressPercent = Math.round(progress.completed.length / chapters.length * 100);
   app.innerHTML = `
@@ -999,13 +1002,13 @@ function render(moveFocus = false) {
       ${session && !session.finished ? link('진행 중인 풀이', 'session', 'secondary', 'history') : ''}
       <div class="sidebar-progress"><strong>개념 학습률</strong><span>${progressPercent}%</span><progress max="${chapters.length}" value="${progress.completed.length}" aria-label="개념 학습률"></progress></div>
     </aside>
-    <main id="main" class="content" tabindex="-1">
+    <main id="main" class="content${chapter ? ' printable-chapter' : ''}" tabindex="-1">
       ${view(page, id, topic)}
       ${!storageAvailable ? '<p class="fine-print" role="status">이 브라우저에서는 학습 기록을 저장할 수 없어 페이지를 닫으면 기록이 사라질 수 있어요.</p>' : ''}
     </main>
     <dialog id="concept-preview" aria-labelledby="concept-preview-title"></dialog>`;
   syncMobileMenu();
-  document.title = `${nav.find(([route]) => route === section)?.[2] ?? '학습 홈'} · 빵굽는 노트`;
+  document.title = `${chapter?.title ?? nav.find(([route]) => route === section)?.[2] ?? '학습 홈'} · 빵굽는 노트`;
   const search = document.querySelector('#concept-search');
   if (search) search.value = conceptSearch;
   const wrongSearch = document.querySelector('#review-search');
@@ -1087,6 +1090,17 @@ function restoreControl(selector) {
   document.querySelector(selector)?.focus({ preventScroll: true });
 }
 
+async function printChapter() {
+  const chapter = document.querySelector('.printable-chapter');
+  if (!chapter) return;
+  const images = [...chapter.querySelectorAll('img')];
+  await Promise.allSettled(images.map(image => {
+    image.loading = 'eager';
+    return image.decode();
+  }));
+  if (chapter.isConnected) window.print();
+}
+
 document.addEventListener('click', event => {
   if (event.target.closest('.skip')) {
     event.preventDefault();
@@ -1118,6 +1132,7 @@ document.addEventListener('click', event => {
   }
   switch (type) {
     case 'menu': toggleMenu(); break;
+    case 'print-chapter': void printChapter(); break;
     case 'complete':
       progress.completed = progress.completed.includes(value)
         ? progress.completed.filter(chapterId => chapterId !== value)
@@ -1314,4 +1329,14 @@ mobileMenuLayout.addEventListener('change', event => {
   if (!document.querySelector('#sidebar').contains(document.activeElement)) focusMenuLink();
 });
 window.addEventListener('hashchange', onRoute);
+window.addEventListener('beforeprint', () => {
+  for (const detail of document.querySelectorAll('.printable-chapter details:not([open])')) {
+    printDetails.push(detail);
+    detail.open = true;
+  }
+});
+window.addEventListener('afterprint', () => {
+  for (const detail of printDetails) detail.open = false;
+  printDetails.length = 0;
+});
 onRoute();
