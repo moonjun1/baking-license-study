@@ -162,6 +162,17 @@ main:focus, #question-title:focus { outline: none; }
 .btn:disabled { opacity: .55; }
 
 .home-section { margin-top: 28px; }
+.resume-section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 17px;
+  margin: 16px 0;
+}
+.resume-section > div { flex: 1 1 180px; min-width: 0; }
+.resume-section p { font-size: 12px; }
+.resume-section h2 { margin-top: 3px; font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; }
 .section-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 13px; margin-bottom: 14px; }
 .section-head h2 { font-size: 23px; font-weight: 780; }
 .section-head p { margin-top: 4px; font-size: 13px; }

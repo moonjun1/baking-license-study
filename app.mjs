@@ -20,6 +20,7 @@ const nav = [
 const sessionTitles = { practice: '문제 풀기', exam: 'CBT 모의고사', review: '오답 다시 풀기' };
 const reviewTypeLabels = { incorrect: '오답', unanswered: '미응답', unknown: '선택 기록 없음' };
 const storageKey = 'baking-license-study-v1';
+const lastSectionKey = `${storageKey}-last-section`;
 const mockSize = 60;
 const mockDuration = 60 * 60 * 1000;
 const passPercent = 60;
@@ -32,6 +33,14 @@ function restoreProgress() {
     return JSON.parse(localStorage.getItem(storageKey)) ?? {};
   } catch {
     return {};
+  }
+}
+
+function restoreLastSection() {
+  try {
+    return localStorage.getItem(lastSectionKey) ?? '';
+  } catch {
+    return '';
   }
 }
 
@@ -61,6 +70,7 @@ if (!progress.wrongAnswers || typeof progress.wrongAnswers !== 'object' || Array
 }
 let menuOpen = false;
 let currentRoute = '';
+let lastSection = restoreLastSection();
 let conceptSearch = '';
 let quizFilter = 'all';
 let quizUnansweredOnly = false;
@@ -196,6 +206,21 @@ function chapterProgressCard(chapter, { total, answered, review }) {
   </article>`;
 }
 
+function lastSectionCard() {
+  const [chapterId, topic] = lastSection.split('/');
+  const chapter = chapterById.get(chapterId);
+  const section = lessonsByChapter.get(chapterId)?.find(([id]) => id === topic);
+  if (!section) return '';
+  return `<section class="panel resume-section" aria-labelledby="last-section-title">
+    ${iconTile('menu_book', 'sage')}
+    <div>
+      <p>최근 읽은 절 · ${chapter.title}</p>
+      <h2 id="last-section-title">${section[1]}</h2>
+    </div>
+    ${link('이어서 읽기', `concepts/${chapterId}/${topic}`, 'secondary')}
+  </section>`;
+}
+
 function home() {
   const { byChapter, answered, correct, review } = studyTotals();
   const accuracy = answered ? Math.round(correct / answered * 100) : 0;
@@ -211,6 +236,7 @@ function home() {
         <div class="button-row">${link('개념 학습 시작', 'concepts', 'primary')}${link('모의고사 보기', 'exam', 'secondary', '')}</div>
       </div>
     </section>
+    ${lastSectionCard()}
     <section class="home-section" aria-labelledby="progress-title">
       <div class="section-head"><div><h2 id="progress-title">나의 학습 현황</h2><p>학습은 이 브라우저에 자동으로 저장돼요.</p></div></div>
       <div class="stat-grid">
@@ -240,6 +266,7 @@ function concepts(chapter, topic) {
   if (!chapter) {
     const results = chapterGrid(conceptSearch);
     return `${intro('개념 학습', `8개 단원, 교재 ${textbookSectionCount}절에서 재료 원리부터 공정 진단과 생산 계산까지 공부하세요.`)}
+      ${lastSectionCard()}
       <div class="toolbar">
         <label class="search">${icon('search')}<input type="search" id="concept-search" placeholder="개념이나 용어 검색" aria-label="개념이나 용어 검색"></label>
         <div class="button-row concept-tools"><span class="toolbar-note">${progress.completed.length} / ${chapters.length}개 단원 완료</span>
@@ -979,9 +1006,20 @@ function go(route) {
 
 function onRoute() {
   const route = location.hash.slice(1) || 'home';
-  const page = route.split('/')[0];
+  const [page, chapterId, topic] = route.split('/');
   if (route !== currentRoute && (page === 'exam' || page === 'session')) resultFilter = null;
   currentRoute = nav.some(([key]) => key === page) || page === 'session' ? route : 'home';
+  if (page === 'concepts' && lessonsByChapter.get(chapterId)?.some(([id]) => id === topic)) {
+    const position = `${chapterId}/${topic}`;
+    if (position !== lastSection) {
+      lastSection = position;
+      try {
+        localStorage.setItem(lastSectionKey, lastSection);
+      } catch {
+        storageAvailable = false;
+      }
+    }
+  }
   menuOpen = false;
   render(true);
 }
