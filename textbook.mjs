@@ -5,6 +5,7 @@ const references = {
   flour: ['BAKERpedia · 밀가루 품질 평가', 'https://bakerpedia.com/running-a-flour-quality-assessment/'],
   yeast: ['BAKERpedia · 제빵용 이스트', 'https://bakerpedia.com/ingredients/yeast/'],
   mixing: ['BAKERpedia · 믹싱과 글루텐 발달', 'https://bakerpedia.com/processes/dough-mixing/'],
+  sponge: ['BAKERpedia · 중종법의 재료 배분과 수화율', 'https://bakerpedia.com/processes/sponge-and-dough/'],
   bulk: ['King Arthur Baking · 1차 발효', 'https://www.kingarthurbaking.com/blog/2019/07/22/bulk-fermentation'],
   fermentation: ['BAKERpedia · 발효 원리', 'https://bakerpedia.com/processes/fermentation/'],
   proof: ['BAKERpedia · 성형 뒤 최종 발효', 'https://bakerpedia.com/processes/final-proof/'],
@@ -179,6 +180,12 @@ export const textbook = {
         '저온 공정은 낮은 온도로 발효 속도를 늦춰 작업 시간을 배치하는 데 쓰인다. 발효가 완전히 멈춘다고 가정하면 안 된다. 냉각되는 동안에도 반죽 중심에는 열이 남을 수 있으므로 입고 시간, 반죽 무게, 중심 온도, 냉장에서 꺼낸 시간을 남긴다.',
         '실기에서는 공개 과제가 지정한 제빵법, 목표 반죽 온도, 제시된 공정을 우선한다. 제품에 적용되는 배합 수치와 시간은 실기 가이드의 연결된 Q-Net 과제에서 확인한다.',
       ]],
+      ['preferment-formula', '중종·액종의 가루와 물을 나눠 계산하기', [
+        '전체 배합에서 가루와 물의 목표 중량을 먼저 구한다. 중종이나 액종에 이미 넣은 가루와 물을 각각 빼면 본반죽에 추가할 중량이 나온다. 전체 물 제빵률은 두 단계의 물을 합해 두 단계의 가루 합계로 나눈 값에 100을 곱한다.',
+        '중종 자체의 수화율은 중종 속 물을 중종 속 가루로 나눈 비율이다. 선발효 가루 비율은 중종 속 가루를 전체 가루로 나눈 비율이다. 예를 들어 전체 가루 1,000g에 물 제빵률 68%를 맞추고, 중종에 가루 400g과 물 240g을 넣었다면 중종 수화율은 60%, 선발효 가루 비율은 40%다. 본반죽에는 가루 600g과 물 440g을 추가한다. 가루와 물을 다시 합하면 1,000g과 680g이 된다.',
+        '액종의 전체 중량만 주어졌다면 구성부터 확인한다. 물과 가루만 있다고 가정한 수화율 80%의 액종 360g은 가루 100과 물 80의 비율이다. 가루는 360 ÷ 1.80 = 200g이고, 물은 360 − 200 = 160g이다. 이스트나 소금 등 다른 재료 중량이 주어지면 가루와 물에 해당하는 중량을 먼저 분리한다.',
+        '가루 중량은 같은데 물이 더 많은 발효종으로 바꾸면 그 차이만큼 본반죽의 물을 줄여야 전체 물 제빵률이 유지된다. 예를 들어 가루 200g의 발효종 수화율을 60%에서 100%로 높이면 발효종의 물이 120g에서 200g으로 늘어난다. 본반죽에 추가하는 물을 80g 줄인 뒤 두 단계의 가루와 물을 합산해 검산한다.',
+      ]],
       ['mixing-development', '믹싱에서 일어나는 일과 단계 판정', [
         '초기 저속 혼합에서는 물과 가루가 만나고 원료가 고루 분산된다. 남은 마른 가루와 덩어리 유무를 확인한다. 이후 반죽에 기계적 힘이 가해지면 글루텐이 발달하고 공기가 들어가 발효 때 커질 기포의 바탕이 생긴다.',
         '발달 중인 반죽은 표면이 점차 매끄러워지고 신장성과 탄성이 나타난다. 식빵처럼 충분한 글루텐 발달이 필요한 반죽은 소량을 떼어 천천히 늘려 막의 두께와 찢어지는 가장자리를 살핀다. 손을 물이나 기름으로 적셨는지, 반죽을 잠깐 쉬게 했는지에 따라 관찰 결과가 달라질 수 있다.',
@@ -215,7 +222,7 @@ export const textbook = {
       ['믹서와 반죽량이 바뀌었는데 지난 마찰계수를 그대로 적용해도 되는가?', '마찰계수는 기종과 반죽량, 속도에 영향을 받는다. 지난 값을 출발점으로 삼고 새 조건을 기록한 뒤 실제 종료 온도로 확인한다.'],
       ['중종에 가루 400g, 본반죽에 가루 600g이 들어가고 총 물이 630g이라면 물 제빵률은?', '총 가루는 1,000g이다. 630 ÷ 1,000 × 100 = 63%다.'],
     ],
-    sources: [references.mixing, references.temperature, references.percentage],
+    sources: [references.mixing, references.temperature, references.percentage, references.sponge],
   },
 
   fermentation: {
