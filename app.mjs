@@ -1,11 +1,16 @@
 import { chapters, practical, official } from './content.mjs';
 import { questions } from './questions.mjs';
 import { textbook, textbookMedia } from './textbook.mjs';
+import { pdfStudy, readingSources } from './textbook-readings.mjs';
 
 const app = document.querySelector('#app');
 const questionById = new Map(questions.map(question => [question.id, question]));
 const chapterById = new Map(chapters.map(chapter => [chapter.id, chapter]));
-const textbookSectionCount = Object.values(textbook).reduce((total, chapter) => total + chapter.sections.length, 0);
+const lessonsByChapter = new Map(chapters.map(({ id }) => [id, [
+  ...textbook[id].sections,
+  ...pdfStudy[id].map(({ id, title, body, reading, exercise }) => [id, title, body, reading, exercise]),
+]]));
+const textbookSectionCount = [...lessonsByChapter.values()].reduce((total, sections) => total + sections.length, 0);
 const letters = ['A', 'B', 'C', 'D'];
 const nav = [
   ['home', 'home', '학습 홈'], ['concepts', 'menu_book', '개념 학습'],
@@ -118,7 +123,7 @@ function chapterCard(chapter) {
   return `<a class="chapter-card panel" href="#concepts/${chapter.id}">
     <div class="card-top">${iconTile(chapter.icon, chapter.color)}${done ? chip('학습 완료') : ''}</div>
     <h3>${chapter.title}</h3><p>${chapter.description}</p>
-    <div class="card-bottom"><span>핵심 요약 ${chapter.lessons.length}개 · 교재 ${textbook[chapter.id].sections.length}절</span>${icon('arrow_forward')}</div>
+    <div class="card-bottom"><span>핵심 요약 ${chapter.lessons.length}개 · 교재 ${lessonsByChapter.get(chapter.id).length}절</span>${icon('arrow_forward')}</div>
   </a>`;
 }
 
@@ -132,7 +137,7 @@ function chapterGrid(query = '') {
   let chapterCount = 0;
   let sectionCount = 0;
   const results = chapters.map(chapter => {
-    const sections = textbook[chapter.id].sections.filter(([id, title, body]) => matches([title, textbookMedia[id]?.title, ...body].join(' ')));
+    const sections = lessonsByChapter.get(chapter.id).filter(([id, title, body]) => matches([title, textbookMedia[id]?.title, ...body].join(' ')));
     if (!sections.length && !matches([chapter.title, chapter.description, ...chapter.lessons.flat(2)].join(' '))) return '';
     chapterCount += 1;
     sectionCount += sections.length;
@@ -235,7 +240,8 @@ function concepts(chapter, topic) {
     return `${intro('개념 학습', `8개 단원, 교재 ${textbookSectionCount}절에서 재료 원리부터 공정 진단과 생산 계산까지 공부하세요.`)}
       <div class="toolbar">
         <label class="search">${icon('search')}<input type="search" id="concept-search" placeholder="개념이나 용어 검색" aria-label="개념이나 용어 검색"></label>
-        <span class="toolbar-note">${progress.completed.length} / ${chapters.length}개 단원 완료</span>
+        <div class="button-row concept-tools"><span class="toolbar-note">${progress.completed.length} / ${chapters.length}개 단원 완료</span>
+          ${link('PDF 자료실', 'concepts/library', 'secondary', '')}</div>
       </div>
       <p id="concept-count" class="toolbar-note filter-count" role="status">${results.count}</p>
       <div id="concept-results">${results.html}</div>${sources()}`;
@@ -253,23 +259,26 @@ function concepts(chapter, topic) {
 }
 
 function chapterTextbook(chapter, topic) {
-  const { sections, check, sources } = textbook[chapter.id];
-  const topics = [['summary', '핵심 요약'], ...sections.map(([id, title]) => [id, title]), ['check', '단원 확인'], ['sources', '참고 자료']];
+  const { check, sources } = textbook[chapter.id];
+  const sections = lessonsByChapter.get(chapter.id);
+  const topics = [['summary', '핵심 요약'], ...sections, ['check', '단원 확인'], ['sources', '참고 자료']];
   return `<nav class="panel textbook-contents" aria-labelledby="textbook-contents-heading">
       <h2 id="textbook-contents-heading">차례</h2>
-      <ul>${topics.map(([id, title]) => `<li><a href="#concepts/${chapter.id}/${id}"${topic === id ? ' aria-current="location"' : ''}>
-        <span>${title}</span>${textbookMedia[id] ? '<small>사진·영상</small>' : ''}</a></li>`).join('')}</ul>
+      <ul>${topics.map(([id, title, , reading]) => `<li><a href="#concepts/${chapter.id}/${id}"${topic === id ? ' aria-current="location"' : ''}>
+        <span>${title}</span>${textbookMedia[id] ? '<small>사진·영상</small>' : reading ? '<small>PDF</small>' : ''}</a></li>`).join('')}</ul>
     </nav>
     <section class="textbook-summary" aria-labelledby="textbook-summary">
       <h2 id="textbook-summary" tabindex="-1">핵심 요약</h2>
       ${chapterLessons(chapter, 'h3')}
     </section>
     <div class="textbook-body">
-      ${sections.map(([id, title, body]) => `<section class="panel textbook-section" aria-labelledby="textbook-${id}">
+      ${sections.map(([id, title, body, reading, exercise]) => `<section class="panel textbook-section" aria-labelledby="textbook-${id}">
         <h2 id="textbook-${id}" tabindex="-1">${title}</h2>
         ${body.slice(0, 2).map(paragraph => `<p>${paragraph}</p>`).join('')}
         ${textbookMedia[id] ? textbookVisual(textbookMedia[id]) : ''}
         ${body.slice(2).map(paragraph => `<p>${paragraph}</p>`).join('')}
+        ${exercise ? `<div class="textbook-check pdf-exercise"><details><summary>${exercise[0]}</summary><p>${exercise[1]}</p></details></div>` : ''}
+        ${reading ? textbookReading(reading) : ''}
       </section>`).join('')}
     </div>
     <section class="panel textbook-section" aria-labelledby="textbook-check">
@@ -280,8 +289,41 @@ function chapterTextbook(chapter, topic) {
       <h2 id="textbook-sources" tabindex="-1">참고 자료</h2>
       <ul class="textbook-sources"><li>${external('Q-Net · 제빵기능사 출제기준', official.criteria, 'ghost')}</li>
         ${sources.map(([title, href]) => `<li>${external(title, href, 'ghost')}</li>`).join('')}
+        <li>${link('공개 PDF 자료실', 'concepts/library')}</li>
       </ul>
     </section>`;
+}
+
+function textbookReading(reading) {
+  return `<div class="textbook-reading">
+    <strong>원문에서 더 읽기</strong>
+    <ul>${reading.map(([key, start, end]) => {
+      const source = readingSources[key];
+      const page = start === end ? start : `${start}~${end}`;
+      return `<li>${external(`${source.title} · PDF ${page}쪽${source.access ? ` · ${source.access}` : ''}`, source.href, 'ghost')}</li>`;
+    }).join('')}</ul>
+  </div>`;
+}
+
+function conceptLibrary() {
+  return `
+    ${link('전체 개념', 'concepts', 'back', 'arrow_back')}
+    ${intro('PDF 자료실', '기관이 공개한 원문을 모았습니다. 교재에 표시한 쪽수는 PDF 뷰어에서 첫 장을 1쪽으로 센 번호입니다.')}
+    <div class="pdf-library">${Object.entries(readingSources).map(([key, source]) => {
+      const related = chapters.flatMap(chapter => {
+        const first = pdfStudy[chapter.id].find(section => section.reading.some(([doc]) => doc === key));
+        return first ? [[chapter, first.id]] : [];
+      });
+      const access = source.access ?? '원본 PDF 열기';
+      return `<article class="panel pdf-card">
+        <p class="pdf-card-meta">${source.publisher} · ${source.language} · ${source.pages}쪽</p>
+        <h2>${source.title}</h2>
+        ${source.original ? `<p class="pdf-card-original" lang="en">${source.original}</p>` : ''}
+        <p>${source.overview}</p>
+        ${related.length ? `<ul class="pdf-card-topics" aria-label="관련 교재 절">${related.map(([chapter, id]) => `<li><a href="#concepts/${chapter.id}/${id}">${chapter.title}</a></li>`).join('')}</ul>` : ''}
+        <div class="pdf-card-action"><a class="btn secondary" href="${source.href.replaceAll('&', '&amp;')}" target="_blank" rel="noopener" aria-label="${access} · ${source.title}">${access}${icon('arrow_outward')}</a></div>
+      </article>`;
+    }).join('')}</div>${sources()}`;
 }
 
 function textbookVisual({ image, alt, caption, title, href, cue }) {
@@ -837,7 +879,7 @@ function activeSession(session) {
 
 function view(page, id, topic) {
   switch (page) {
-    case 'concepts': return concepts(chapterById.get(id), topic);
+    case 'concepts': return id === 'library' ? conceptLibrary() : concepts(chapterById.get(id), topic);
     case 'quiz': return quiz();
     case 'exam': return id ? archivedExamResult(id) : exam();
     case 'practical': return practicalPage();
