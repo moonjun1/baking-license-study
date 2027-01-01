@@ -157,7 +157,7 @@ function statCard(label, value, detail, iconName, color) {
 }
 
 function studyTotals() {
-  const byChapter = new Map(chapters.map(chapter => [chapter.id, { total: 0, answered: 0, review: 0 }]));
+  const byChapter = new Map(chapters.map(chapter => [chapter.id, { total: 0, answered: 0, review: 0, applied: 0 }]));
   const reviewIds = new Set(progress.wrong);
   let answered = 0;
   let correct = 0;
@@ -166,6 +166,7 @@ function studyTotals() {
     const totals = byChapter.get(question.chapter);
     const answer = progress.answered[question.id];
     totals.total += 1;
+    if (question.applied) totals.applied += 1;
     if (typeof answer === 'boolean') {
       totals.answered += 1;
       answered += 1;
@@ -248,9 +249,14 @@ function concepts(chapter, topic) {
   }
   const done = progress.completed.includes(chapter.id);
   const next = chapters[chapters.indexOf(chapter) + 1];
+  const { applied, review } = studyTotals().byChapter.get(chapter.id);
   return `
     ${link('전체 개념', 'concepts', 'back', 'arrow_back')}
     <header class="panel detail-intro">${iconTile(chapter.icon, chapter.color)}${intro(chapter.title, chapter.description)}${done ? chip('학습 완료') : ''}</header>
+    ${applied || review ? `<div class="button-row chapter-study-actions">
+      ${applied ? action(`응용 ${applied}문항 풀기`, 'start-applied-chapter', 'primary', '', chapter.id) : ''}
+      ${review ? action(`복습할 ${review}문항 보기`, 'review-chapter', 'secondary', '', chapter.id) : ''}
+    </div>` : ''}
     ${chapterTextbook(chapter, topic)}
     <div class="panel detail-actions">
       <div class="button-row">${action(done ? '학습 완료 취소' : '학습 완료', 'complete', done ? 'secondary' : 'primary', done ? '' : 'check', chapter.id)}${action('이 단원 문제 풀기', 'start-chapter', 'secondary', 'arrow_forward', chapter.id)}</div>
@@ -1036,7 +1042,10 @@ document.addEventListener('click', event => {
       render();
       restoreControl('[data-action="complete"]');
       break;
-    case 'start-chapter': start('practice', questions.filter(question => question.chapter === value)); break;
+    case 'start-chapter':
+    case 'start-applied-chapter':
+      start('practice', questions.filter(question => question.chapter === value && (type === 'start-chapter' || question.applied)));
+      break;
     case 'start-quick':
     case 'start-all':
     case 'start-applied': {

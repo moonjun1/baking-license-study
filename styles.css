@@ -208,6 +208,7 @@ main:focus, #question-title:focus { outline: none; }
 .detail-intro .page-intro { margin: 0; flex: 1; }
 .detail-intro .page-intro h1 { font-size: clamp(23px, 3vw, 35px); }
 .detail-intro .page-intro p { margin-top: 4px; }
+.chapter-study-actions { margin-bottom: 15px; }
 .lesson-stack { display: grid; gap: 12px; }
 .lesson { padding: 20px 23px; }
 .lesson h2, .lesson h3 { font-size: 19px; }
