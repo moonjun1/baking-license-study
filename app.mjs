@@ -511,7 +511,12 @@ function reviewResults(matches) {
       const answer = progress.wrongAnswers[question.id];
       const type = reviewAnswerType(question.id);
       return `<details class="panel wrong"><summary><span>${chip(chapterById.get(question.chapter).title)} ${chip(reviewTypeLabels[type])} <strong>${question.prompt}</strong></span>${icon('chevron_right')}</summary>
-        <div>${answerComparison(question, answer)}<p>${question.explanation}</p>${conceptLink(question.chapter)}</div></details>`;
+        <div>${answerComparison(question, answer)}<p>${question.explanation}</p>
+          <div class="button-row">
+            ${conceptLink(question.chapter)}
+            ${action('이 문항 다시 풀기', 'retry-questions', 'secondary', '', question.id)}
+          </div>
+        </div></details>`;
     }).join('')}</div>`;
 }
 
@@ -680,7 +685,7 @@ function result(session, subtitle = sessionTitles[session.kind]) {
   const retryRows = markedOnly ? explanations : explanations.filter(row => row.answer !== 0);
   const retryLabel = markedOnly ? '표시한' : examResult || unanswered ? '오답·미응답' : '오답';
   const retry = retryRows.length
-    ? action(`${retryLabel} ${retryRows.length}문항 다시 풀기`, 'retry-result-questions', 'secondary', '', retryRows.map(row => row.question.id).join(','))
+    ? action(`${retryLabel} ${retryRows.length}문항 다시 풀기`, 'retry-questions', 'secondary', '', retryRows.map(row => row.question.id).join(','))
     : '';
   return `${intro('풀이 결과', subtitle)}
     <section class="panel result">
@@ -951,7 +956,7 @@ document.addEventListener('click', event => {
     case 'start-review-quick':
       start('review', reviewCandidates(), type === 'start-review-quick' ? practiceSize : undefined);
       break;
-    case 'retry-result-questions':
+    case 'retry-questions':
       start('review', value.split(',').map(questionId => questionById.get(questionId)).filter(Boolean));
       break;
     case 'option':
