@@ -359,6 +359,15 @@ main:focus, #question-title:focus { outline: none; }
 .pdf-card-topics { display: flex; flex-wrap: wrap; gap: 3px 12px; margin: 0; padding: 0; list-style: none; }
 .pdf-card-topics a { display: inline-block; padding: 5px 0; color: var(--accent); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
 .pdf-card-action { margin-top: auto; padding-top: 4px; }
+.formula-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr)); gap: 13px; }
+.formula-card { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 9px; padding: clamp(15px, 2.5vw, 22px); }
+.formula-card h2 { font-size: 20px; }
+.formula-card p { font-size: 14px; }
+.formula-lines { align-self: stretch; margin: 0; padding: 10px 12px; list-style: none; border-radius: 8px; background: #fff4e9; color: var(--ink); font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.formula-lines li + li { margin-top: 6px; }
+.formula-card .lesson-example { align-self: stretch; margin-top: 0; }
+.formula-card .lesson-example p { margin-top: 7px; }
+.formula-card > a { margin-top: auto; }
 #concept-preview { width: min(680px, calc(100% - 28px)); max-width: none; max-height: min(750px, calc(100% - 28px)); padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--text); }
 #concept-preview[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 #concept-preview::backdrop, #exam-submit::backdrop { background: #291b15a3; }

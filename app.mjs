@@ -1,6 +1,6 @@
 import { chapters, practical, practicalPrecautions, official } from './content.mjs';
 import { questions } from './questions.mjs';
-import { textbook, textbookMedia } from './textbook.mjs';
+import { studyFormulas, textbook, textbookMedia } from './textbook.mjs';
 import { pdfStudy, readingSources } from './textbook-readings.mjs';
 
 const app = document.querySelector('#app');
@@ -313,6 +313,7 @@ function concepts(chapter, topic) {
         <label class="search">${icon('search')}<input type="search" id="concept-search" placeholder="개념이나 용어 검색" aria-label="개념이나 용어 검색"></label>
         <div class="button-row concept-tools"><span class="toolbar-note">${progress.completed.length} / ${chapters.length}개 단원 완료</span>
           ${link(savedSections.size ? `저장한 절 ${savedSections.size}개` : '저장한 절', 'concepts/saved', 'secondary', '')}
+          ${link('계산 공식', 'concepts/formulas', 'secondary', '')}
           ${link('PDF 자료실', 'concepts/library', 'secondary', '')}</div>
       </div>
       <p id="concept-count" class="toolbar-note filter-count" role="status">${results.count}</p>
@@ -389,6 +390,18 @@ function savedConcepts() {
       <button class="btn secondary" data-action="toggle-saved-section" data-value="${position}" aria-label="${title} 저장 해제">저장 해제</button>
     </article>`;
   }).join('')}</div>`;
+}
+
+function formulaGuide() {
+  return `${link('전체 개념', 'concepts', 'back', 'arrow_back')}
+    ${intro('계산 공식', '제빵률, 반죽 온도, 손실률, 열량 계산에서 분모와 단위를 확인하세요.')}
+    <div class="formula-grid">${studyFormulas.map(({ title, topic, formulas, note, example }) => `<article class="panel formula-card">
+      <h2>${title}</h2>
+      <ul class="formula-lines">${formulas.map(formula => `<li>${formula}</li>`).join('')}</ul>
+      <p>${note}</p>
+      <details class="lesson-example"><summary>계산 예시</summary><p>${example}</p></details>
+      <a class="btn ghost" href="#concepts/${topic}" aria-label="${title} 교재에서 더 읽기">교재에서 더 읽기${icon('arrow_forward')}</a>
+    </article>`).join('')}</div>${sources()}`;
 }
 
 function textbookSectionBody([id, , body, reading, exercise]) {
@@ -1063,6 +1076,7 @@ function view(page, id, topic) {
     case 'concepts':
       if (id === 'library') return conceptLibrary();
       if (id === 'saved') return savedConcepts();
+      if (id === 'formulas') return formulaGuide();
       return concepts(chapterById.get(id), topic);
     case 'quiz': return quiz();
     case 'exam': return id ? archivedExamResult(id) : exam();
