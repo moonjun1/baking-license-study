@@ -678,9 +678,9 @@ function result(session, subtitle = sessionTitles[session.kind]) {
   }
   const filtered = Boolean(chapter || markedOnly);
   const retryRows = markedOnly ? explanations : explanations.filter(row => row.answer !== 0);
-  const retryLabel = markedOnly ? '표시한' : '오답·미응답';
-  const retry = examResult && retryRows.length
-    ? action(`${retryLabel} ${retryRows.length}문항 다시 풀기`, 'retry-exam-questions', 'secondary', '', retryRows.map(row => row.question.id).join(','))
+  const retryLabel = markedOnly ? '표시한' : examResult || unanswered ? '오답·미응답' : '오답';
+  const retry = retryRows.length
+    ? action(`${retryLabel} ${retryRows.length}문항 다시 풀기`, 'retry-result-questions', 'secondary', '', retryRows.map(row => row.question.id).join(','))
     : '';
   return `${intro('풀이 결과', subtitle)}
     <section class="panel result">
@@ -951,7 +951,7 @@ document.addEventListener('click', event => {
     case 'start-review-quick':
       start('review', reviewCandidates(), type === 'start-review-quick' ? practiceSize : undefined);
       break;
-    case 'retry-exam-questions':
+    case 'retry-result-questions':
       start('review', value.split(',').map(questionId => questionById.get(questionId)).filter(Boolean));
       break;
     case 'option':
