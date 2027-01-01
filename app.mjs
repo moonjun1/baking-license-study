@@ -6,6 +6,14 @@ import { pdfStudy, readingSources } from './textbook-readings.mjs';
 const app = document.querySelector('#app');
 const examClockStatus = document.querySelector('#exam-clock-status');
 const questionById = new Map(questions.map(question => [question.id, question]));
+const questionsByTopic = new Map();
+for (const question of questions) {
+  if (!question.topic) continue;
+  const topic = `${question.chapter}/${question.topic}`;
+  const related = questionsByTopic.get(topic) ?? [];
+  related.push(question);
+  questionsByTopic.set(topic, related);
+}
 const chapterById = new Map(chapters.map(chapter => [chapter.id, chapter]));
 const lessonsByChapter = new Map(chapters.map(({ id }) => [id, [
   ...textbook[id].sections,
@@ -356,12 +364,14 @@ function chapterTextbook(chapter, topic) {
         const [id, title] = section;
         const position = `${chapter.id}/${id}`;
         const saved = savedSections.has(position);
+        const related = questionsByTopic.get(position);
         return `<section class="panel textbook-section" aria-labelledby="textbook-${id}">
           <div class="textbook-section-heading">
             <h2 id="textbook-${id}" tabindex="-1">${title}</h2>
             <button class="btn ghost section-bookmark" data-action="toggle-saved-section" data-value="${position}" aria-label="${title} 절 저장" aria-pressed="${saved}">절 저장${icon(saved ? 'check' : 'bookmark')}</button>
           </div>
           ${textbookSectionBody(section)}
+          ${related?.length ? `<div class="textbook-practice">${action(`이 절 문제 ${related.length}문항 풀기`, 'start-topic-practice', 'secondary', '', position)}</div>` : ''}
         </section>`;
       }).join('')}
     </div>
@@ -1378,6 +1388,11 @@ document.addEventListener('click', event => {
     case 'start-applied-chapter':
       start('practice', questions.filter(question => question.chapter === value && (type === 'start-chapter' || question.applied)));
       break;
+    case 'start-topic-practice': {
+      const related = questionsByTopic.get(value);
+      if (related?.length) start('practice', related);
+      break;
+    }
     case 'start-quick':
     case 'start-all':
     case 'start-applied': {

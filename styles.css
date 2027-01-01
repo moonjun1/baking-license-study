@@ -283,6 +283,7 @@ main:focus, #question-title:focus { outline: none; }
 .textbook-section-heading h2 { min-width: 0; overflow-wrap: anywhere; }
 .section-bookmark { flex-shrink: 0; min-height: 36px; padding-inline: 7px; }
 .section-bookmark[aria-pressed="true"] { border-color: var(--line); background: var(--sage); color: var(--green); }
+.textbook-practice { margin-top: 14px; }
 .saved-concept { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 15px; padding: 15px; }
 .saved-concept > div { flex: 1 1 240px; min-width: 0; }
 .saved-concept p { font-size: 13px; }
@@ -637,7 +638,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 
   body:has(.printable-chapter) { background: #fff; overflow: visible; }
   body:has(.printable-chapter) :is(.skip, .sidebar, .mobile-header, .menu-shade, #concept-preview),
-  .printable-chapter :is(.back, .chapter-study-actions, .detail-actions, .fine-print, .symbol, .sources, .section-bookmark),
+  .printable-chapter :is(.back, .chapter-study-actions, .detail-actions, .fine-print, .symbol, .sources, .section-bookmark, .textbook-practice),
   .printable-chapter .detail-intro :is(.tile, .chip),
   .printable-chapter .textbook-contents small,
   .printable-chapter .textbook-sources li:has(> a[href^="#"]) { display: none; }
