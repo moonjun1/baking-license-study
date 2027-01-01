@@ -228,9 +228,13 @@ main:focus, #question-title:focus { outline: none; }
 .lesson-example summary { color: var(--accent); font-weight: 700; cursor: pointer; }
 .lesson-example ol { margin: 9px 0 2px; padding-inline-start: 22px; color: var(--text); }
 .lesson-example li + li { margin-top: 6px; }
+.chapter-grid.chapter-search-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
 .chapter-search-group { min-width: 0; }
-.chapter-search-group ul { margin: 7px 0 4px; padding: 0 6px 0 24px; }
-.chapter-search-group li::marker { color: var(--accent); }
+.chapter-search-group ul { display: grid; gap: 7px; margin: 8px 0 4px; padding: 0; list-style: none; }
+.chapter-search-group li { padding: 0 9px 5px; border-inline-start: 2px solid var(--line); }
+.concept-excerpt { color: var(--muted); font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.chapter-search-group > .concept-excerpt { margin: 8px 9px; }
+.concept-excerpt mark { padding: 0 2px; border-radius: 3px; color: #542c1f; background: #f9e2c8; font-weight: 700; }
 .chapter-search-group a:not(.chapter-card) {
   display: inline-flex;
   align-items: center;

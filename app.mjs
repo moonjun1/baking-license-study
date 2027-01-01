@@ -140,9 +140,27 @@ function chapterCard(chapter) {
   </a>`;
 }
 
+function conceptExcerpt(paragraphs, terms) {
+  let excerpt;
+  for (const paragraph of paragraphs) {
+    const text = paragraph.normalize('NFKC');
+    const normalized = text.toLowerCase();
+    const hits = terms.map(term => [normalized.indexOf(term), term.length]).filter(([index]) => index >= 0);
+    if (hits.length <= (excerpt?.count ?? 0)) continue;
+    const [index, length] = hits.sort(([first, firstLength], [second, secondLength]) => first - second || secondLength - firstLength)[0];
+    excerpt = { text, index, length, count: hits.length };
+  }
+  if (!excerpt) return '';
+  const { text, index, length } = excerpt;
+  const start = Math.max(0, index - 18);
+  const end = Math.min(text.length, index + length + 44);
+  const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  return `<p class="concept-excerpt">${start ? '…' : ''}${escape(text.slice(start, index))}<mark>${escape(text.slice(index, index + length))}</mark>${escape(text.slice(index + length, end))}${end < text.length ? '…' : ''}</p>`;
+}
+
 function chapterGrid(query = '') {
-  const terms = query.normalize('NFKC').toLowerCase().match(/\S+/g);
-  if (!terms) return { count: '', html: `<div class="chapter-grid">${chapters.map(chapterCard).join('')}</div>` };
+  const terms = [...new Set(query.normalize('NFKC').toLowerCase().match(/\S+/g) ?? [])];
+  if (!terms.length) return { count: '', html: `<div class="chapter-grid">${chapters.map(chapterCard).join('')}</div>` };
   function matches(text) {
     const normalized = text.normalize('NFKC').toLowerCase();
     return terms.every(term => normalized.includes(term));
@@ -151,16 +169,20 @@ function chapterGrid(query = '') {
   let sectionCount = 0;
   const results = chapters.map(chapter => {
     const sections = lessonsByChapter.get(chapter.id).filter(([id, title, body]) => matches([title, textbookMedia[id]?.title, ...body].join(' ')));
-    if (!sections.length && !matches([chapter.title, chapter.description, ...chapter.lessons.flat(2)].join(' '))) return '';
+    const summary = [chapter.description, ...chapter.lessons.flat(2)];
+    if (!sections.length && !matches([chapter.title, ...summary].join(' '))) return '';
     chapterCount += 1;
     sectionCount += sections.length;
     return `<div class="chapter-search-group">${chapterCard(chapter)}
-      ${sections.length ? `<ul aria-label="${chapter.title}에서 찾은 교재 절">${sections.map(([id, title]) => `<li><a href="#concepts/${chapter.id}/${id}">${title}</a></li>`).join('')}</ul>` : ''}
+      ${sections.length ? `<ul aria-label="${chapter.title}에서 찾은 교재 절">${sections.map(([id, title, body]) => {
+        const mediaTitle = textbookMedia[id]?.title;
+        return `<li><a href="#concepts/${chapter.id}/${id}">${title}</a>${conceptExcerpt(mediaTitle ? [...body, mediaTitle] : body, terms)}</li>`;
+      }).join('')}</ul>` : conceptExcerpt(summary, terms)}
     </div>`;
   }).join('');
   return {
     count: `검색 결과 ${chapterCount}개 단원${sectionCount ? ` · 교재 ${sectionCount}절` : ''}`,
-    html: results ? `<div class="chapter-grid">${results}</div>`
+    html: results ? `<div class="chapter-grid chapter-search-grid">${results}</div>`
       : emptyState('일치하는 개념이 없어요', '검색어를 줄이거나 다른 단어를 입력해 보세요.', 'search'),
   };
 }
