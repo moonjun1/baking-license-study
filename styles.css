@@ -459,6 +459,9 @@ progress::-moz-progress-bar { background: var(--accent); }
 .answer-map h2 { font-size: 18px; }
 #answer-map-title { scroll-margin-top: 70px; }
 .answer-map p { font-size: 12px; margin-top: 2px; }
+.map-filter { margin-top: 10px; }
+.map-filter select { flex: 1; }
+.answer-map .map-empty { margin-top: 10px; padding: 7px 9px; background: #fff8f3; border-radius: 6px; }
 .map-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .map-actions .btn { flex: 1 1 115px; }
 .map-actions [data-action="submit-exam"] { flex-basis: 100%; }

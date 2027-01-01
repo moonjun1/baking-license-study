@@ -889,6 +889,34 @@ function result(session, subtitle = sessionTitles[session.kind]) {
     }).join('')}</div>`;
 }
 
+function answerMap(session, done) {
+  const { ids, answers, index: current } = session;
+  const marked = session.marked ?? [];
+  const filters = [
+    ['all', `전체 (${ids.length})`],
+    ['unanswered', `미응답 (${ids.length - done})`],
+    ['marked', `표시한 문항 (${marked.length})`],
+  ];
+  const filter = filters.find(([id]) => id === session.answerMapFilter)?.[0] ?? 'all';
+  const entries = ids.map((id, index) => ({ index, answered: answers[id] !== undefined, flagged: marked.includes(id) }));
+  const visible = entries.filter(({ answered, flagged }) => filter === 'all' || (filter === 'unanswered' ? !answered : flagged));
+  return `<aside class="panel answer-map" aria-labelledby="answer-map-title">
+    <div><h2 id="answer-map-title" tabindex="-1">답안 목록</h2><p>${done} / ${ids.length}문항 응답${marked.length ? ` · 나중에 보기 ${marked.length}개` : ''}</p></div>
+    <label class="select-label map-filter">문항 보기<select id="answer-map-filter" aria-controls="answer-map-questions">
+      ${filters.map(([id, label]) => `<option value="${id}"${filter === id ? ' selected' : ''}>${label}</option>`).join('')}
+    </select></label>
+    <div id="answer-map-questions">
+      ${visible.length ? `<div class="map-grid">${visible.map(({ index, answered, flagged }) =>
+        `<button class="${current === index ? 'current' : ''} ${answered ? 'filled' : ''} ${flagged ? 'marked' : ''}" data-action="jump-question" data-value="${index}" aria-label="${index + 1}번 ${answered ? '응답' : '미응답'}${flagged ? ', 나중에 보기' : ''}" ${current === index ? 'aria-current="true"' : ''}>${index + 1}</button>`
+      ).join('')}</div>` : `<p class="map-empty">${filter === 'marked' ? '표시한 문항이 없어요.' : '미응답 문항이 없어요.'}</p>`}
+    </div>
+    <div class="map-actions">
+      <button class="btn secondary" data-action="next-unanswered" ${done === ids.length ? 'disabled' : ''}>미응답 문항 찾기</button>
+      <button class="btn secondary" data-action="next-marked" ${marked.length ? '' : 'disabled'}>표시한 문항 찾기</button>
+      ${action('시험 제출', 'submit-exam', 'secondary', 'check')}
+    </div></aside>`;
+}
+
 function activeSession(session) {
   if (!session) return emptyState('새 문제풀이를 시작해 보세요', '연습문제 또는 CBT 모의고사를 선택할 수 있어요.', 'quiz', link('문제 풀기', 'quiz', 'primary'));
   if (session.finished) return result(session);
@@ -933,17 +961,7 @@ function activeSession(session) {
           </div>
         </section>
       </div>
-      ${isExam ? `<aside class="panel answer-map" aria-labelledby="answer-map-title"><div><h2 id="answer-map-title" tabindex="-1">답안 목록</h2><p>${done} / ${total}문항 응답${marked.length ? ` · 나중에 보기 ${marked.length}개` : ''}</p></div><div class="map-grid">
-        ${session.ids.map((questionId, index) => {
-          const answered = session.answers[questionId] !== undefined;
-          const flagged = marked.includes(questionId);
-          return `<button class="${session.index === index ? 'current' : ''} ${answered ? 'filled' : ''} ${flagged ? 'marked' : ''}" data-action="jump-question" data-value="${index}" aria-label="${index + 1}번 ${answered ? '응답' : '미응답'}${flagged ? ', 나중에 보기' : ''}" ${session.index === index ? 'aria-current="true"' : ''}>${index + 1}</button>`;
-        }).join('')}
-        </div><div class="map-actions">
-          <button class="btn secondary" data-action="next-unanswered" ${done === total ? 'disabled' : ''}>미응답 문항 찾기</button>
-          <button class="btn secondary" data-action="next-marked" ${marked.length ? '' : 'disabled'}>표시한 문항 찾기</button>
-          ${action('시험 제출', 'submit-exam', 'secondary', 'check')}
-        </div></aside>` : ''}
+      ${isExam ? answerMap(session, done) : ''}
     </div>`;
 }
 
@@ -1294,6 +1312,15 @@ document.addEventListener('change', event => {
   }
   if (control.id === 'practical-document') {
     void connectPracticalDocument(control);
+    return;
+  }
+  if (control.id === 'answer-map-filter') {
+    const session = progress.session;
+    if (session?.kind !== 'exam' || session.finished) return;
+    session.answerMapFilter = control.value;
+    save();
+    render();
+    restoreControl('#answer-map-filter');
     return;
   }
   if (control.id === 'quiz-filter') quizFilter = control.value;
