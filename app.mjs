@@ -350,14 +350,15 @@ function chapterTextbook(chapter, topic) {
   const { check, sources } = textbook[chapter.id];
   const sections = lessonsByChapter.get(chapter.id);
   const topics = [['summary', '핵심 요약'], ...sections, ['check', '단원 확인'], ['sources', '참고 자료']];
-  return `<nav class="panel textbook-contents" aria-labelledby="textbook-contents-heading">
-      <h2 id="textbook-contents-heading">차례</h2>
+  return `<nav class="panel textbook-contents" aria-labelledby="textbook-contents">
+      <h2 id="textbook-contents" tabindex="-1">차례</h2>
       <ul>${topics.map(([id, title, , reading]) => `<li><a href="#concepts/${chapter.id}/${id}"${topic === id ? ' aria-current="location"' : ''}>
         <span>${title}</span>${textbookMedia[id] ? '<small>사진·영상</small>' : reading ? '<small>PDF</small>' : ''}</a></li>`).join('')}</ul>
     </nav>
     <section class="textbook-summary" aria-labelledby="textbook-summary">
       <h2 id="textbook-summary" tabindex="-1">핵심 요약</h2>
       ${chapterLessons(chapter, 'h3')}
+      ${textbookReadingNavigation(chapter.id, topics, 'summary')}
     </section>
     <div class="textbook-body">
       ${sections.map(section => {
@@ -372,12 +373,14 @@ function chapterTextbook(chapter, topic) {
           </div>
           ${textbookSectionBody(section)}
           ${related?.length ? `<div class="textbook-practice">${action(`이 절 문제 ${related.length}문항 풀기`, 'start-topic-practice', 'secondary', '', position)}</div>` : ''}
+          ${textbookReadingNavigation(chapter.id, topics, id)}
         </section>`;
       }).join('')}
     </div>
     <section class="panel textbook-section" aria-labelledby="textbook-check">
       <h2 id="textbook-check" tabindex="-1">단원 확인</h2>
       <div class="textbook-check">${check.map(([prompt, answer]) => `<details><summary>${prompt}</summary><p>${answer}</p></details>`).join('')}</div>
+      ${textbookReadingNavigation(chapter.id, topics, 'check')}
     </section>
     <section class="panel textbook-section" aria-labelledby="textbook-sources">
       <h2 id="textbook-sources" tabindex="-1">참고 자료</h2>
@@ -385,7 +388,20 @@ function chapterTextbook(chapter, topic) {
         ${sources.map(([title, href]) => `<li>${external(title, href, 'ghost')}</li>`).join('')}
         <li>${link('공개 PDF 자료실', 'concepts/library')}</li>
       </ul>
+      ${textbookReadingNavigation(chapter.id, topics, 'sources')}
     </section>`;
+}
+
+function textbookReadingNavigation(chapterId, topics, id) {
+  const index = topics.findIndex(([topicId]) => topicId === id);
+  const previous = topics[index - 1];
+  const next = topics[index + 1];
+  const route = `concepts/${chapterId}`;
+  return `<div class="button-row textbook-navigation">
+    ${previous ? link(`이전 · ${previous[1]}`, `${route}/${previous[0]}`, 'ghost', '') : ''}
+    ${link('차례로 이동', `${route}/contents`, 'ghost', '')}
+    ${next ? link(`다음 · ${next[1]}`, `${route}/${next[0]}`, 'secondary') : ''}
+  </div>`;
 }
 
 function savedConcepts() {
