@@ -676,6 +676,12 @@ function result(session, subtitle = sessionTitles[session.kind]) {
     explanationTitle = '표시한 문항 해설';
     explanationNote = `시험 중 나중에 보기로 표시한 ${markedRows.length}문항`;
   }
+  const filtered = Boolean(chapter || markedOnly);
+  const retryRows = markedOnly ? explanations : explanations.filter(row => row.answer !== 0);
+  const retryLabel = markedOnly ? '표시한' : '오답·미응답';
+  const retry = examResult && retryRows.length
+    ? action(`${retryLabel} ${retryRows.length}문항 다시 풀기`, 'retry-exam-questions', 'secondary', '', retryRows.map(row => row.question.id).join(','))
+    : '';
   return `${intro('풀이 결과', subtitle)}
     <section class="panel result">
       ${iconTile('trophy', passed(good, rows.length) ? 'sage' : 'gold')}
@@ -683,13 +689,15 @@ function result(session, subtitle = sessionTitles[session.kind]) {
       <div class="score">${score}<small>점</small></div>
       <p>정답 ${good}개 · 오답 ${wrong}개${unanswered ? ` · 미응답 ${unanswered}개` : ''}</p>
       <div class="button-row">${link('오답 노트', 'review', 'primary')}
+        ${filtered ? '' : retry}
         ${markedRows.length ? action(`표시한 ${markedRows.length}문항 보기`, 'filter-result', 'secondary', 'bookmark', 'marked') : ''}
         ${link('학습 홈', 'home', 'secondary', '')}</div>
     </section>
     ${examResult && chapterTotals.size ? chapterResults(chapterTotals) : ''}
     <div class="section-head session-review"><div><h2 id="result-explanations" tabindex="-1">${explanationTitle}</h2><p>${explanationNote}</p></div>
-      ${chapter || markedOnly ? action('전체 해설 보기', 'filter-result', 'secondary', '') : ''}
+      ${filtered ? action('전체 해설 보기', 'filter-result', 'secondary', '') : ''}
     </div>
+    ${filtered && retry ? `<div class="button-row review-actions">${retry}</div>` : ''}
     <div class="lesson-stack result-explanations">${!explanations.length ? '<p>저장된 문항의 해설을 찾을 수 없어요.</p>' : ''}${explanations.map(({ question, answer, index, marked }) => {
       const status = answer === 0 ? '정답' : answer === undefined ? '미응답' : '오답';
       return `<details class="panel wrong"><summary><span><span class="chip ${answer === 0 ? 'positive' : ''}">${status}</span>${marked ? '<span class="chip result-bookmark">나중에 보기</span>' : ''} <strong>${index + 1}. ${question.prompt}</strong></span>${icon('chevron_right')}</summary>
@@ -939,6 +947,9 @@ document.addEventListener('click', event => {
     case 'start-review':
     case 'start-review-quick':
       start('review', reviewCandidates(), type === 'start-review-quick' ? practiceSize : undefined);
+      break;
+    case 'retry-exam-questions':
+      start('review', value.split(',').map(questionId => questionById.get(questionId)).filter(Boolean));
       break;
     case 'option':
       if (session.checked[id]) break;
