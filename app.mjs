@@ -94,8 +94,9 @@ function link(label, route, variant = 'ghost', iconName = 'arrow_forward') {
   return `<a class="btn ${variant}" href="#${route}">${label}${iconName ? icon(iconName) : ''}</a>`;
 }
 
-function conceptLink(chapter, label = '관련 개념') {
-  return `<a class="btn ghost" href="#concepts/${chapter}" data-concept="${chapter}" aria-haspopup="dialog">${label}${icon('arrow_forward')}</a>`;
+function conceptLink(chapter, label = '관련 개념', topic = '') {
+  const route = topic ? `concepts/${chapter}/${topic}` : `concepts/${chapter}`;
+  return `<a class="btn ghost" href="#${route}" data-concept="${chapter}" data-concept-topic="${topic}" aria-haspopup="dialog">${label}${icon('arrow_forward')}</a>`;
 }
 
 function external(label, href, variant = 'secondary') {
@@ -278,14 +279,13 @@ function chapterTextbook(chapter, topic) {
       ${chapterLessons(chapter, 'h3')}
     </section>
     <div class="textbook-body">
-      ${sections.map(([id, title, body, reading, exercise]) => `<section class="panel textbook-section" aria-labelledby="textbook-${id}">
-        <h2 id="textbook-${id}" tabindex="-1">${title}</h2>
-        ${body.slice(0, 2).map(paragraph => `<p>${paragraph}</p>`).join('')}
-        ${textbookMedia[id] ? textbookVisual(textbookMedia[id]) : ''}
-        ${body.slice(2).map(paragraph => `<p>${paragraph}</p>`).join('')}
-        ${exercise ? `<div class="textbook-check pdf-exercise"><details><summary>${exercise[0]}</summary><p>${exercise[1]}</p></details></div>` : ''}
-        ${reading ? textbookReading(reading) : ''}
-      </section>`).join('')}
+      ${sections.map(section => {
+        const [id, title] = section;
+        return `<section class="panel textbook-section" aria-labelledby="textbook-${id}">
+          <h2 id="textbook-${id}" tabindex="-1">${title}</h2>
+          ${textbookSectionBody(section)}
+        </section>`;
+      }).join('')}
     </div>
     <section class="panel textbook-section" aria-labelledby="textbook-check">
       <h2 id="textbook-check" tabindex="-1">단원 확인</h2>
@@ -298,6 +298,15 @@ function chapterTextbook(chapter, topic) {
         <li>${link('공개 PDF 자료실', 'concepts/library')}</li>
       </ul>
     </section>`;
+}
+
+function textbookSectionBody([id, , body, reading, exercise]) {
+  return `
+    ${body.slice(0, 2).map(paragraph => `<p>${paragraph}</p>`).join('')}
+    ${textbookMedia[id] ? textbookVisual(textbookMedia[id]) : ''}
+    ${body.slice(2).map(paragraph => `<p>${paragraph}</p>`).join('')}
+    ${exercise ? `<div class="textbook-check pdf-exercise"><details><summary>${exercise[0]}</summary><p>${exercise[1]}</p></details></div>` : ''}
+    ${reading ? textbookReading(reading) : ''}`;
 }
 
 function textbookReading(reading) {
@@ -353,12 +362,18 @@ function chapterLessons(chapter, headingTag = 'h2') {
   </section>`).join('')}</div>`;
 }
 
-function showConcept(linkElement, chapter) {
+function showConcept(linkElement, chapter, topic) {
   const dialog = document.querySelector('#concept-preview');
-  dialog.innerHTML = `<header class="concept-preview-head"><h2 id="concept-preview-title">${chapter.title}</h2>
+  const section = lessonsByChapter.get(chapter.id).find(([id]) => id === topic);
+  dialog.innerHTML = `<header class="concept-preview-head"><h2 id="concept-preview-title">${section?.[1] ?? chapter.title}</h2>
     <form method="dialog"><button class="btn secondary" autofocus>닫기${icon('close')}</button></form></header>
-    <div class="concept-preview-body" tabindex="0" role="region" aria-label="단원 내용">${chapterLessons(chapter, 'h3')}</div>
-    <footer class="concept-preview-foot">${link('단원 전체 보기', `concepts/${chapter.id}`)}</footer>`;
+    <div class="concept-preview-body" tabindex="0" role="region" aria-label="단원 내용">
+      ${section ? `<div class="textbook-section concept-preview-section">${textbookSectionBody(section)}</div>` : chapterLessons(chapter, 'h3')}
+    </div>
+    <footer class="concept-preview-foot">
+      ${section ? link('교재에서 이 절 보기', `concepts/${chapter.id}/${topic}`) : ''}
+      ${link('단원 전체 보기', `concepts/${chapter.id}`)}
+    </footer>`;
   linkElement.focus({ preventScroll: true });
   dialog.showModal();
 }
@@ -630,7 +645,7 @@ function reviewResults(matches) {
       return `<details class="panel wrong"><summary><span>${chip(chapterById.get(question.chapter).title)} ${chip(reviewTypeLabels[type])} <strong>${question.prompt}</strong></span>${icon('chevron_right')}</summary>
         <div>${answerComparison(question, answer)}<p>${question.explanation}</p>
           <div class="button-row">
-            ${conceptLink(question.chapter)}
+            ${conceptLink(question.chapter, '관련 개념', question.topic)}
             ${action('이 문항 다시 풀기', 'retry-questions', 'secondary', '', question.id)}
           </div>
         </div></details>`;
@@ -823,7 +838,7 @@ function result(session, subtitle = sessionTitles[session.kind]) {
     <div class="lesson-stack result-explanations">${!explanations.length ? '<p>저장된 문항의 해설을 찾을 수 없어요.</p>' : ''}${explanations.map(({ question, answer, index, marked }) => {
       const status = answer === 0 ? '정답' : answer === undefined ? '미응답' : '오답';
       return `<details class="panel wrong"><summary><span><span class="chip ${answer === 0 ? 'positive' : ''}">${status}</span>${marked ? '<span class="chip result-bookmark">나중에 보기</span>' : ''} <strong>${index + 1}. ${question.prompt}</strong></span>${icon('chevron_right')}</summary>
-        <div>${answerComparison(question, answer ?? null)}<p>${question.explanation}</p>${conceptLink(question.chapter)}</div></details>`;
+        <div>${answerComparison(question, answer ?? null)}<p>${question.explanation}</p>${conceptLink(question.chapter, '관련 개념', question.topic)}</div></details>`;
     }).join('')}</div>`;
 }
 
@@ -859,7 +874,7 @@ function activeSession(session) {
           ${isExam && picked !== undefined ? `<div class="question-clear">${action('선택한 답 지우기', 'clear-exam-answer', 'ghost', '')}</div>` : ''}
           ${checked ? `<div id="answer-feedback" class="explanation ${picked === 0 ? 'correct-explanation' : ''}" role="group" tabindex="-1" aria-labelledby="answer-feedback-title" aria-describedby="correct-choice answer-feedback-description">
             <strong id="answer-feedback-title">${picked === 0 ? '정답이에요' : '정답을 확인해 보세요'}</strong>
-            <p id="answer-feedback-description">${question.explanation}</p>${conceptLink(question.chapter)}
+            <p id="answer-feedback-description">${question.explanation}</p>${conceptLink(question.chapter, '관련 개념', question.topic)}
           </div>` : ''}
           <div class="question-actions">
             ${session.index > 0 ? action('이전 문항', 'previous-question', 'secondary', 'chevron_left') : '<span></span>'}
@@ -1019,7 +1034,7 @@ document.addEventListener('click', event => {
     const chapter = chapterById.get(related.dataset.concept);
     if (chapter && typeof document.querySelector('#concept-preview').showModal === 'function') {
       event.preventDefault();
-      showConcept(related, chapter);
+      showConcept(related, chapter, related.dataset.conceptTopic);
       return;
     }
   }

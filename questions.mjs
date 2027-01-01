@@ -96,7 +96,7 @@ const bank = {
   ],
   nutrition: [
     ['일반적인 환산값으로 지방 1g이 내는 에너지는?', '약 9kcal', '약 4kcal', '약 7kcal', '약 0kcal', '지방은 약 9kcal/g, 탄수화물과 단백질은 각각 약 4kcal/g이다.'],
-    ['탄수화물 40g, 단백질 8g, 지방 5g의 에너지 합계는?', '237kcal', '212kcal', '265kcal', '197kcal', '40 × 4 + 8 × 4 + 5 × 9 = 237kcal다.'],
+    ['탄수화물 40g, 단백질 8g, 지방 5g의 에너지 합계는?', '237kcal', '212kcal', '265kcal', '197kcal', '일반 열량 환산값을 탄수화물과 단백질에 각각 4kcal/g, 지방에 9kcal/g 적용한다. 탄수화물 160kcal, 단백질 32kcal, 지방 45kcal를 합하면 237kcal다. 문제에 제시된 세 영양소의 중량이 계산 기준이다.'],
     ['자당을 구성하는 단당류는?', '포도당과 과당', '포도당과 포도당', '유당과 과당', '과당과 전분', '자당은 포도당과 과당이 결합한 이당류다.'],
     ['단당류인 것은?', '포도당', '자당', '유당', '전분', '포도당은 단당류, 자당과 유당은 이당류, 전분은 다당류다.'],
     ['밀 전분을 주로 구성하는 것은?', '아밀로스와 아밀로펙틴', '자당과 유당', '글리아딘과 글루테닌', '레시틴과 카세인', '전분은 주로 직선형 아밀로스와 가지가 많은 아밀로펙틴으로 구성된다.'],
@@ -150,18 +150,33 @@ const bank = {
     ['완제품 270g을 30개 만들 예정이며, 굽기 손실률이 10%다. 반죽 취급 손실을 고려하지 않을 때 총 반죽 중량은?', '9,000g', '8,100g', '8,910g', '7,290g', '완제품 30 × 270 = 8,100g이다. 굽기 전 반죽 중량에 0.90을 곱한 것이 완제품이므로 8,100 ÷ 0.90 = 9,000g이다.', true],
     ['계획 반죽 5,000g 중 분할 전에 2%를 잃고, 나머지에 굽기 손실이 10% 발생했다. 최종 중량은?', '4,410g', '4,400g', '4,500g', '4,490g', '각 손실률의 기준이 다르다. 분할 전 손실 후 5,000 × 0.98 = 4,900g이고, 굽기 후 4,900 × 0.90 = 4,410g이다.', true],
     ['입고 순서가 늦은 원료의 소비기한이 먼저 끝난다. 원료 상태가 둘 다 정상일 때 기한 우선 관리에 맞는 선택은?', '나중에 들어왔어도 소비기한이 먼저 끝나는 원료를 꺼낸다', '먼저 들어왔으면 소비기한이 늦더라도 반드시 그것부터 꺼낸다', '두 원료를 모두 개봉해 한 용기에 보관한다', '소비기한이 지난 후에 개봉해 기한을 다시 정한다', '기한 우선 방식은 입고 순서와 별개로 만료가 가까운 원료를 우선 사용한다.', true],
-    ['완제품을 60g씩 72개 만들려 한다. 분할 과정에서 그 단계의 투입량 중 4%, 굽기 과정에서 굽기 전 중량의 10%를 잃는다면 처음 필요한 반죽량은?', '5,000g', '4,800g', '4,976.64g', '5,023.26g', '완제품은 4,320g이다. 먼저 4,320 ÷ 0.90 = 4,800g으로 굽기 전 중량을 구한 뒤, 4,800 ÷ 0.96 = 5,000g으로 분할 전 중량을 구한다.', true],
-    ['전체 재료의 제빵률 합이 160%다. 완제품 목표량은 3,240g, 굽기 수율은 90%이며 다른 손실은 없다. 얼마의 밀가루를 써야 하는가?', '2,250g', '2,025g', '3,600g', '2,227.5g', '굽기 전에는 3,240 ÷ 0.90 = 3,600g의 반죽이 필요하다. 밀가루를 기준으로 전체 재료가 160%이므로 밀가루는 3,600 ÷ 1.60 = 2,250g이다.', true],
+    ['완제품을 60g씩 72개 만들려 한다. 분할 과정에서 그 단계의 투입량 중 4%, 굽기 과정에서 굽기 전 중량의 10%를 잃는다면 처음 필요한 반죽량은?', '5,000g', '4,800g', '4,976.64g', '5,023.26g', '완제품은 60 × 72 = 4,320g이다. 굽기 전 수율 90%를 역산하면 4,320 ÷ 0.90 = 4,800g이고, 분할 전까지 역산하면 4,800 ÷ 0.96 = 5,000g이다. 두 손실률은 각 단계 시작 중량에 적용하므로 5,000 × 0.96 × 0.90 = 4,320g으로 검산한다.', true],
+    ['전체 재료의 제빵률 합이 160%다. 완제품 목표량은 3,240g, 굽기 수율은 90%이며 다른 손실은 없다. 얼마의 밀가루를 써야 하는가?', '2,250g', '2,025g', '3,600g', '2,227.5g', '먼저 굽기 수율을 역산해 굽기 전 반죽 중량 3,240 ÷ 0.90 = 3,600g을 구한다. 총 제빵률 160%에서 가루는 100% 기준이므로 가루는 3,600 ÷ 1.60 = 2,250g이다. 2,025g은 완제품 무게를 곧바로 제빵률로 나누어 굽기 손실을 빠뜨린 값이다.', true],
   ],
 };
 
+const conceptTopics = {
+  'ingredients-16': 'water-and-formula',
+  'ingredients-17': 'water-and-formula',
+  'mixing-13': 'friction-factor',
+  'mixing-17': 'mix-temperature',
+  'fermentation-16': 'fermentation-time-log',
+  'fermentation-17': 'proof-diagnosis',
+  'shaping-13': 'round-and-rest',
+  'shaping-15': 'filled-and-shaped',
+  'baking-16': 'steam-and-score',
+  'baking-18': 'browning',
+  'nutrition-2': 'atwater-workbook',
+  'nutrition-13': 'atwater-workbook',
+  'hygiene-16': 'haccp-practice-log',
+  'hygiene-21': 'cross-contamination',
+  'production-16': 'multi-step',
+  'production-17': 'reverse-formula',
+};
+
 export const questions = Object.entries(bank).flatMap(([chapter, rows]) =>
-  rows.map(([prompt, answer, second, third, fourth, explanation, applied = false], index) => ({
-    id: `${chapter}-${index + 1}`,
-    chapter,
-    prompt,
-    choices: [answer, second, third, fourth],
-    explanation,
-    applied,
-  })),
+  rows.map(([prompt, answer, second, third, fourth, explanation, applied = false], index) => {
+    const id = `${chapter}-${index + 1}`;
+    return { id, chapter, prompt, choices: [answer, second, third, fourth], explanation, applied, topic: conceptTopics[id] };
+  }),
 );
