@@ -732,10 +732,13 @@ function activeSession(session) {
           <div class="options">${session.orders[id].map((choice, index) => {
             const style = checked ? (choice === 0 ? 'correct' : picked === choice ? 'incorrect' : '') : '';
             return `<button class="option ${style}" data-action="option" data-value="${choice}" aria-pressed="${picked === choice}" ${checked ? 'disabled' : ''}>
-              <span class="letter">${letters[index]}</span><span>${question.choices[choice]}</span>${style ? `<span class="option-status">${choice === 0 ? '정답' : '선택한 답'}</span>` : ''}</button>`;
+              <span class="letter">${letters[index]}</span><span${style === 'correct' ? ' id="correct-choice"' : ''}>${question.choices[choice]}</span>${style ? `<span class="option-status">${choice === 0 ? '정답' : '선택한 답'}</span>` : ''}</button>`;
           }).join('')}</div>
           ${isExam && picked !== undefined ? `<div class="question-clear">${action('선택한 답 지우기', 'clear-exam-answer', 'ghost', '')}</div>` : ''}
-          ${checked ? `<div class="explanation ${picked === 0 ? 'correct-explanation' : ''}" role="status"><strong>${picked === 0 ? '정답이에요' : '정답을 확인해 보세요'}</strong><p>${question.explanation}</p>${conceptLink(question.chapter)}</div>` : ''}
+          ${checked ? `<div id="answer-feedback" class="explanation ${picked === 0 ? 'correct-explanation' : ''}" role="group" tabindex="-1" aria-labelledby="answer-feedback-title" aria-describedby="correct-choice answer-feedback-description">
+            <strong id="answer-feedback-title">${picked === 0 ? '정답이에요' : '정답을 확인해 보세요'}</strong>
+            <p id="answer-feedback-description">${question.explanation}</p>${conceptLink(question.chapter)}
+          </div>` : ''}
           <div class="question-actions">
             ${session.index > 0 ? action('이전 문항', 'previous-question', 'secondary', 'chevron_left') : '<span></span>'}
             ${isExam ? (atEnd ? action('제출하기', 'submit-exam') : action('다음 문항', 'next-question')) :
@@ -971,8 +974,8 @@ document.addEventListener('click', event => {
       record(id, session.answers[id]);
       save();
       render();
-      document.querySelector('.explanation')?.scrollIntoView({ block: 'nearest' });
-      restoreControl('[data-action="next-question"], [data-action="finish"]');
+      document.querySelector('#answer-feedback')?.scrollIntoView({ block: 'nearest' });
+      restoreControl('#answer-feedback');
       break;
     case 'mark-question': {
       const marked = session.marked ?? [];

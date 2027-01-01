@@ -315,7 +315,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .option.correct { border-color: #95b096; color: #34543a; background: #eef5ea; }
 .option.correct .letter { background: #dce9d8; }
 .option.incorrect { border-color: #cd9a8e; color: var(--accent); background: #fff1ec; }
-.explanation { margin-top: 14px; padding: 13px; border-radius: 9px; background: #fbede5; color: var(--accent); }
+.explanation { margin-top: 14px; padding: 13px; border-radius: 9px; background: #fbede5; color: var(--accent); scroll-margin-block: 70px 8px; }
 .correct-explanation { background: #eaf1e5; color: #415e45; }
 .explanation p { margin-top: 3px; color: var(--text); }
 .explanation .btn, .wrong .btn { min-height: 34px; padding-left: 7px; }
