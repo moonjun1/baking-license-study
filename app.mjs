@@ -1057,14 +1057,16 @@ function answerMap(session, done) {
   const filter = filters.find(([id]) => id === session.answerMapFilter)?.[0] ?? 'all';
   const entries = ids.map((id, index) => ({ index, answered: answers[id] !== undefined, flagged: marked.includes(id) }));
   const visible = entries.filter(({ answered, flagged }) => filter === 'all' || (filter === 'unanswered' ? !answered : flagged));
+  const tabStop = visible.find(({ index }) => index === current)?.index ?? visible[0]?.index;
   return `<aside class="panel answer-map" aria-labelledby="answer-map-title">
     <div><h2 id="answer-map-title" tabindex="-1">답안 목록</h2><p>${done} / ${ids.length}문항 응답${marked.length ? ` · 나중에 보기 ${marked.length}개` : ''}</p></div>
     <label class="select-label map-filter">문항 보기<select id="answer-map-filter" aria-controls="answer-map-questions">
       ${filters.map(([id, label]) => `<option value="${id}"${filter === id ? ' selected' : ''}>${label}</option>`).join('')}
     </select></label>
     <div id="answer-map-questions">
-      ${visible.length ? `<div class="map-grid">${visible.map(({ index, answered, flagged }) =>
-        `<button class="${current === index ? 'current' : ''} ${answered ? 'filled' : ''} ${flagged ? 'marked' : ''}" data-action="jump-question" data-value="${index}" aria-label="${index + 1}번 ${answered ? '응답' : '미응답'}${flagged ? ', 나중에 보기' : ''}" ${current === index ? 'aria-current="true"' : ''}>${index + 1}</button>`
+      ${visible.length ? `<p id="answer-map-keyboard">방향키로 번호를 탐색하고 Enter로 문항을 열 수 있어요.</p>
+      <div class="map-grid" role="group" aria-label="문항 번호" aria-describedby="answer-map-keyboard">${visible.map(({ index, answered, flagged }) =>
+        `<button class="${current === index ? 'current' : ''} ${answered ? 'filled' : ''} ${flagged ? 'marked' : ''}" tabindex="${tabStop === index ? 0 : -1}" data-action="jump-question" data-value="${index}" aria-label="${index + 1}번 ${answered ? '응답' : '미응답'}${flagged ? ', 나중에 보기' : ''}" ${current === index ? 'aria-current="true"' : ''}>${index + 1}</button>`
       ).join('')}</div>` : `<p class="map-empty">${filter === 'marked' ? '표시한 문항이 없어요.' : '미응답 문항이 없어요.'}</p>`}
     </div>
     <div class="map-actions">
@@ -1072,6 +1074,34 @@ function answerMap(session, done) {
       <button class="btn secondary" data-action="next-marked" ${marked.length ? '' : 'disabled'}>표시한 문항 찾기</button>
       ${action('시험 제출', 'submit-exam', 'secondary', 'check')}
     </div></aside>`;
+}
+
+function moveAnswerMapFocus(event) {
+  const button = event.target.closest?.('.map-grid button');
+  if (!button || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+  const grid = button.parentElement;
+  const buttons = [...grid.querySelectorAll('button')];
+  const index = buttons.indexOf(button);
+  let next;
+  switch (event.key) {
+    case 'Home': next = 0; break;
+    case 'End': next = buttons.length - 1; break;
+    case 'ArrowLeft': next = index - 1; break;
+    case 'ArrowRight': next = index + 1; break;
+    case 'ArrowUp':
+    case 'ArrowDown': {
+      const columns = getComputedStyle(grid).gridTemplateColumns.split(/\s+/).length;
+      next = index + (event.key === 'ArrowUp' ? -columns : columns);
+      break;
+    }
+    default: return;
+  }
+  event.preventDefault();
+  const target = buttons[next];
+  if (!target || target === button) return;
+  grid.querySelector('[tabindex="0"]').tabIndex = -1;
+  target.tabIndex = 0;
+  target.focus();
 }
 
 function activeSession(session) {
@@ -1536,6 +1566,7 @@ document.addEventListener('change', event => {
 });
 
 document.addEventListener('keydown', event => {
+  moveAnswerMapFocus(event);
   if (!menuOpen || document.querySelector('#concept-preview').open) return;
   if (event.key === 'Escape') {
     event.preventDefault();
