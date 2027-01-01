@@ -591,6 +591,20 @@ progress::-moz-progress-bar { background: var(--accent); }
 .task-specs dd { margin: 0; font-weight: 680; overflow-wrap: anywhere; }
 .practical-card-actions { margin-top: 9px; }
 .practical-card-actions .check-label { margin-top: 0; }
+.practical-precautions { margin-top: 13px; padding: 0 15px 0; }
+.practical-precautions[open] { padding-bottom: 10px; }
+.practical-precautions summary { padding: 11px 0; cursor: pointer; color: var(--accent); }
+.practical-precautions summary span { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); }
+.practical-precautions dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 7px 14px;
+  margin: 0 0 5px;
+}
+.practical-precautions dl div { border-top: 1px solid var(--line); padding: 7px 0; }
+.practical-precautions dt { font-size: 14px; font-weight: 750; }
+.practical-precautions dd { margin: 3px 0 0; font-size: 14px; color: var(--text); }
+.practical-precautions > .btn { padding-inline: 0; }
 
 @media (min-width: 1101px) {
   .mode-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }

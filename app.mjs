@@ -1,4 +1,4 @@
-import { chapters, practical, official } from './content.mjs';
+import { chapters, practical, practicalPrecautions, official } from './content.mjs';
 import { questions } from './questions.mjs';
 import { textbook, textbookMedia } from './textbook.mjs';
 import { pdfStudy, readingSources } from './textbook-readings.mjs';
@@ -641,6 +641,11 @@ function practicalPage() {
         ${external('2027년 공식 자료', official.practical['2027'], 'ghost')}
       </div>
     </section>
+    <details class="panel practical-precautions">
+      <summary><strong>2027년 실기 공통 유의사항</strong><span>제출 시각 · 오븐 장갑 · 내 작품 확인 · 달걀 계량</span></summary>
+      <dl>${practicalPrecautions.map(([title, description]) => `<div><dt>${title}</dt><dd>${description}</dd></div>`).join('')}</dl>
+      ${external('Q-Net 변경사항 PDF · 1~2쪽', official.practicalDocuments.changes, 'ghost')}
+    </details>
     <section class="panel practical-document">
       <div><h2>통합 문제지 열기</h2><p>내려받은 공식 ZIP을 풀고 ${official.practicalDocuments.merged.name}를 선택하면 각 과제의 첫 페이지를 열 수 있어요.</p></div>
       <label for="practical-document" class="select-label">통합 PDF 선택</label>
