@@ -400,8 +400,49 @@ function formulaGuide() {
       <ul class="formula-lines">${formulas.map(formula => `<li>${formula}</li>`).join('')}</ul>
       <p>${note}</p>
       <details class="lesson-example"><summary>계산 예시</summary><p>${example}</p></details>
+      ${topic === 'production/reverse-formula' ? batchCalculator() : ''}
       <a class="btn ghost" href="#concepts/${topic}" aria-label="${title} 교재에서 더 읽기">교재에서 더 읽기${icon('arrow_forward')}</a>
     </article>`).join('')}</div>${sources()}`;
+}
+
+function batchCalculator() {
+  return `<details class="lesson-example">
+    <summary>내 배합으로 계산하기</summary>
+    <p id="batch-guide">굽기 전 목표 반죽량과 기준 가루 100%를 포함한 총 제빵률을 입력하세요. 물이나 소금처럼 기준 가루에 포함되지 않는 재료 한 가지의 중량을 구해요.</p>
+    <form id="batch-calculator" aria-describedby="batch-guide">
+      <div class="batch-fields">
+        <label for="batch-weight">목표 반죽량(g)<input id="batch-weight" name="weight" type="number" inputmode="decimal" min="0" step="any" value="3120" required></label>
+        <label for="batch-total">총 제빵률(%)<input id="batch-total" name="total" type="number" inputmode="decimal" min="100" step="any" value="156" required></label>
+        <label for="batch-ingredient">재료 제빵률(%)<input id="batch-ingredient" name="ingredient" type="number" inputmode="decimal" min="0" step="any" value="55" required></label>
+      </div>
+      <button class="btn secondary" type="submit">배합 환산하기</button>
+      <output for="batch-weight batch-total batch-ingredient" aria-label="배합 환산 결과" aria-atomic="true"></output>
+    </form>
+  </details>`;
+}
+
+function calculateBatch(form) {
+  const { weight, total, ingredient } = form.elements;
+  const doughWeight = weight.valueAsNumber;
+  const totalRate = total.valueAsNumber;
+  const ingredientRate = ingredient.valueAsNumber;
+  if (doughWeight <= 0) {
+    weight.setCustomValidity('목표 반죽량은 0g보다 커야 해요.');
+    weight.reportValidity();
+    return;
+  }
+  if (ingredientRate + 100 > totalRate) {
+    ingredient.setCustomValidity('재료 제빵률은 총 제빵률에서 기준 가루 100%를 뺀 값보다 클 수 없어요.');
+    ingredient.reportValidity();
+    return;
+  }
+  const flourWeight = doughWeight / (totalRate / 100);
+  const ingredientWeight = doughWeight * (ingredientRate / totalRate);
+  const format = new Intl.NumberFormat('ko-KR', { maximumSignificantDigits: 8 }).format;
+  form.querySelector('output').textContent = [
+    `기준 가루 ${format(doughWeight)} ÷ (${format(totalRate)} ÷ 100) = ${format(flourWeight)}g`,
+    `재료 ${format(flourWeight)} × (${format(ingredientRate)} ÷ 100) = ${format(ingredientWeight)}g`,
+  ].join('\n');
 }
 
 function textbookSectionBody([id, , body, reading, exercise]) {
@@ -1412,9 +1453,21 @@ function updateConceptSearch(value) {
 }
 
 document.addEventListener('input', event => {
+  const form = event.target.form;
+  if (form?.id === 'batch-calculator') {
+    form.elements.weight.setCustomValidity('');
+    form.elements.ingredient.setCustomValidity('');
+    form.querySelector('output').textContent = '';
+  }
   if (event.target.id === 'concept-search' && !event.isComposing) updateConceptSearch(event.target.value);
   if (event.target.id === 'review-search' && !event.isComposing) updateReviewSearch(event.target.value);
   if (event.target.id === 'practical-search' && !event.isComposing) updatePracticalSearch(event.target.value);
+});
+
+document.addEventListener('submit', event => {
+  if (event.target.id !== 'batch-calculator') return;
+  event.preventDefault();
+  calculateBatch(event.target);
 });
 
 document.addEventListener('compositionend', event => {
