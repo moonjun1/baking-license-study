@@ -4,6 +4,7 @@ import { textbook, textbookMedia } from './textbook.mjs';
 import { pdfStudy, readingSources } from './textbook-readings.mjs';
 
 const app = document.querySelector('#app');
+const examClockStatus = document.querySelector('#exam-clock-status');
 const questionById = new Map(questions.map(question => [question.id, question]));
 const chapterById = new Map(chapters.map(chapter => [chapter.id, chapter]));
 const lessonsByChapter = new Map(chapters.map(({ id }) => [id, [
@@ -729,6 +730,7 @@ function start(kind, pool, size = pool.length) {
   const selected = shuffle(pool).slice(0, size);
   if (!selected.length) return;
   resultFilter = null;
+  examClockStatus.textContent = '';
   progress.session = {
     kind, ids: selected.map(question => question.id),
     orders: Object.fromEntries(selected.map(question => [question.id, shuffle([0, 1, 2, 3])])),
@@ -768,13 +770,14 @@ function record(id, answer) {
   }
 }
 
-function finish() {
+function finish(timedOut = false) {
   const session = progress.session;
   if (!session || session.finished) return;
   if (session.kind === 'exam') {
     for (const id of session.ids) record(id, session.answers[id]);
     const submittedAt = Math.min(Date.now(), session.endsAt ?? Infinity);
     progress.examHistory.unshift(examRecord(session, submittedAt, progress.examHistory.length + 1));
+    examClockStatus.textContent = timedOut ? '제한 시간이 끝나 답안이 자동으로 제출됐어요.' : '';
   }
   session.finished = true;
   save();
@@ -900,7 +903,9 @@ function activeSession(session) {
     ${intro(sessionTitles[session.kind], isExam ? '제출 전까지 답을 자유롭게 바꿀 수 있어요.' : '답을 선택한 뒤 정답과 해설을 확인하세요.')}
     <div class="session-grid ${isExam ? 'exam-session' : ''}">
       <div>
-        <div class="session-status"><strong>문항 ${session.index + 1} / ${total}</strong>${isExam ? `<span class="clock">${icon('schedule')} <span id="countdown"></span></span>` : `<span>${done}문항 완료</span>`}</div>
+        <div class="session-status"><strong>문항 ${session.index + 1} / ${total}</strong>${isExam ? `<span class="clock" role="timer" aria-label="남은 시간">
+          ${icon('schedule')}<span id="countdown"></span><span id="clock-warning" aria-hidden="true" hidden></span>
+        </span>` : `<span>${done}문항 완료</span>`}</div>
         <progress value="${done}" max="${total}" aria-label="풀이 진행률"></progress>
         ${isExam ? `<div class="exam-tools">
           <button class="btn secondary exam-mark" data-action="mark-question" aria-pressed="${marked.includes(id)}">${icon('bookmark')} 나중에 보기</button>
@@ -957,12 +962,23 @@ function sessionSection() {
 }
 
 function updateClock() {
-  const timer = document.querySelector('#countdown');
   const session = progress.session;
   if (!session || session.finished || !session.endsAt) return;
   const seconds = Math.max(0, Math.ceil((session.endsAt - Date.now()) / 1000));
-  if (timer) timer.textContent = [Math.floor(seconds / 60), seconds % 60].map(number => String(number).padStart(2, '0')).join(':');
-  if (!seconds) finish();
+  if (!seconds) {
+    finish(true);
+    return;
+  }
+  const timer = document.querySelector('#countdown');
+  if (!timer) return;
+  timer.textContent = [Math.floor(seconds / 60), seconds % 60].map(number => String(number).padStart(2, '0')).join(':');
+  const limit = seconds <= 60 ? 1 : seconds <= 300 ? 5 : 0;
+  const warning = document.querySelector('#clock-warning');
+  const message = limit ? `${limit}분 이하` : '';
+  if (warning.textContent !== message) warning.textContent = message;
+  warning.hidden = !limit;
+  const announcement = limit ? `모의고사 남은 시간이 ${limit}분 이하예요.` : '';
+  if (examClockStatus.textContent !== announcement) examClockStatus.textContent = announcement;
 }
 
 function render(moveFocus = false) {
@@ -1097,7 +1113,7 @@ document.addEventListener('click', event => {
   const session = progress.session;
   const id = session?.ids[session.index];
   if (currentRoute === 'session' && session?.endsAt && !session.finished && Date.now() >= session.endsAt) {
-    finish();
+    finish(true);
     return;
   }
   switch (type) {
